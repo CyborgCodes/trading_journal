@@ -1,18 +1,53 @@
 @import "tailwindcss";
 
+/* Paper-notebook theme: cream paper, ink text, muted pen colours. */
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-fraunces);
+  --font-hand: var(--font-caveat);
+
+  --color-paper: #f6f1e7;
+  --color-paper-2: #ede5d6;
+  --color-card: #fffdf8;
+  --color-ink: #2d2a24;
+  --color-ink-soft: #57514a;
+  --color-ink-muted: #8a8276;
+  --color-line: #e2d8c7;
+
+  --color-good: #2f6f4e;
+  --color-bad: #b2452f;
+  --color-warn: #a86a12;
+  --color-info: #3b6a8f;
+  --color-plum: #6d4c7d;
 }
 
-:root { color-scheme: dark; }
-body { background: #0b0d10; color: #e6e8eb; }
+:root { color-scheme: light; }
+body { background: var(--color-paper); color: var(--color-ink); }
+h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
 
-@utility card { @apply rounded-xl border border-white/10 bg-white/[0.03] p-4; }
-@utility label { @apply mb-1 block text-xs font-medium tracking-wide text-white/50 uppercase; }
-@utility input { @apply w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2.5 text-base md:py-2 md:text-sm outline-none focus:border-emerald-400/60; }
+@utility card {
+  @apply rounded-xl border border-line bg-card p-4;
+  box-shadow: 0 1px 0 rgb(60 40 10 / 0.04), 0 6px 16px -12px rgb(60 40 10 / 0.25);
+}
+@utility label { @apply mb-1 block font-serif text-[13px] text-ink-muted italic; }
+@utility input {
+  @apply w-full rounded-lg border border-line bg-card px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted/60 focus:border-ink-muted md:py-2 md:text-sm;
+}
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition; }
-@utility btn-primary { @apply btn bg-emerald-500 text-black hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40; }
-@utility btn-ghost { @apply btn border border-white/10 hover:bg-white/5; }
-@utility btn-danger { @apply btn border border-rose-500/30 text-rose-300 hover:bg-rose-500/10; }
+@utility btn-primary { @apply btn bg-ink text-paper hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40; }
+@utility btn-ghost { @apply btn border border-line bg-card text-ink hover:bg-paper-2; }
+@utility btn-danger { @apply btn border border-bad/30 text-bad hover:bg-bad/10; }
 @utility chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
+
+/* Handwritten text: the things you write yourself (plans, notes, lessons). */
+@utility hand { @apply font-hand text-[1.3rem] leading-snug text-ink; }
+
+/* Ruled notebook lines inside writing areas. */
+@utility ruled {
+  line-height: 28px;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--color-line) 27px, var(--color-line) 28px);
+  background-attachment: local;
+  padding-top: 0;
+  padding-bottom: 0;
+}

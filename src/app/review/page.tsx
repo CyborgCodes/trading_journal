@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 export default function Page(props: PageProps<"/review">) {
   return (
     <div className="space-y-4">
-      <Suspense fallback={<p className="text-white/40">Loading…</p>}>
+      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
         <Review searchParams={props.searchParams} />
       </Suspense>
     </div>
@@ -61,7 +61,7 @@ async function Review({ searchParams }: { searchParams: Promise<Record<string, s
         <Link href={`/review?w=${shift(week, -7)}`} className="btn-ghost" aria-label="Previous week">←</Link>
         <h1 className="text-center text-lg font-semibold">
           Week of {fmtDay(week)} – {fmtDay(shift(week, 6))}
-          {week === thisWeek && <span className="block text-xs font-normal text-white/50">this week</span>}
+          {week === thisWeek && <span className="block text-xs font-normal text-ink-muted">this week</span>}
         </h1>
         <Link href={`/review?w=${shift(week, 7)}`} className={`btn-ghost ${week >= thisWeek ? "pointer-events-none opacity-30" : ""}`} aria-label="Next week">→</Link>
       </div>
@@ -86,16 +86,16 @@ async function Review({ searchParams }: { searchParams: Promise<Record<string, s
           <div className="label">Feelings logged</div>
           <div className="flex flex-wrap gap-2">
             {[...tags.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => (
-              <span key={k} className="chip bg-white/10">{k} × {n}</span>
+              <span key={k} className="chip bg-paper-2">{k} × {n}</span>
             ))}
-            {!tags.size && <span className="text-sm text-white/40">None tagged this week.</span>}
+            {!tags.size && <span className="text-sm text-ink-muted">None tagged this week.</span>}
           </div>
         </div>
       </section>
 
       {needsReview.length > 0 && (
-        <section className="card border-amber-500/30">
-          <div className="label text-amber-300">Finish these reviews (best price + lesson)</div>
+        <section className="card border-warn/40">
+          <div className="label text-warn">Finish these reviews (best price + lesson)</div>
           <ul className="space-y-1 text-sm">
             {needsReview.map((t) => (
               <li key={t.id}><Link className="underline" href={`/trades/${t.id}`}>{t.pair} {t.direction} · {fmtR(t.r)}</Link></li>
@@ -106,21 +106,21 @@ async function Review({ searchParams }: { searchParams: Promise<Record<string, s
 
       <section className="card">
         <div className="label">Trades & lessons</div>
-        {!inWeek.length && <p className="text-sm text-white/40">No trades this week.</p>}
-        <ul className="divide-y divide-white/5">
+        {!inWeek.length && <p className="text-sm text-ink-muted">No trades this week.</p>}
+        <ul className="divide-y divide-line">
           {inWeek.map((t) => (
             <li key={t.id} className="py-2">
               <Link href={`/trades/${t.id}`} className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{t.pair}</span>
-                <span className={`text-xs ${t.direction === "buy" ? "text-emerald-300" : "text-rose-300"}`}>{t.direction}</span>
+                <span className={`text-xs ${t.direction === "buy" ? "text-good" : "text-bad"}`}>{t.direction}</span>
                 <PlanChip onPlan={t.onPlan} zone={t.zone} />
-                {hasEmotionalExit(t.exits) && <span className="chip bg-amber-500/15 text-amber-300">fear exit</span>}
+                {hasEmotionalExit(t.exits) && <span className="chip bg-warn/10 text-warn">fear exit</span>}
                 <span className="ml-auto text-sm">
-                  {t.status === "closed" ? <><RText r={t.r} /> <span className="text-white/40">{fmtUsd(t.usd)}</span></> : <span className="text-white/40">{t.status}</span>}
+                  {t.status === "closed" ? <><RText r={t.r} /> <span className="text-ink-muted">{fmtUsd(t.usd)}</span></> : <span className="text-ink-muted">{t.status}</span>}
                 </span>
               </Link>
-              {t.lesson && <p className="mt-1 text-sm text-white/70">💡 {t.lesson}</p>}
-              {t.status === "closed" && !t.lesson && exitType(t.exits) && <p className="mt-1 text-xs text-white/30">No lesson written yet.</p>}
+              {t.lesson && <p className="hand mt-1">💡 {t.lesson}</p>}
+              {t.status === "closed" && !t.lesson && exitType(t.exits) && <p className="mt-1 text-xs text-ink-muted/70">No lesson written yet.</p>}
             </li>
           ))}
         </ul>
@@ -128,12 +128,12 @@ async function Review({ searchParams }: { searchParams: Promise<Record<string, s
 
       <form action={saveWeeklyReview} className="card space-y-3">
         <input type="hidden" name="week" value={week} />
-        <div className="label">Weekly reflection</div>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-white/60">
+        <h2 className="text-lg">Weekly reflection</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
           {PROMPTS.map((p) => <li key={p}>{p}</li>)}
         </ul>
-        <textarea name="text" rows={8} className="input" defaultValue={saved?.text ?? ""} placeholder="Write freely. Only you read this." />
-        {sp.saved && <p className="text-sm text-emerald-300">✓ Saved</p>}
+        <textarea name="text" rows={8} className="input ruled" defaultValue={saved?.text ?? ""} placeholder="Write freely. Only you read this." />
+        {sp.saved && <p className="text-sm text-good">✓ Saved</p>}
         <SubmitButton className="btn-primary w-full">Save reflection</SubmitButton>
       </form>
     </>

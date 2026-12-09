@@ -8,12 +8,12 @@ export default function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">New setup</h1>
-        <p className="text-sm text-white/50">
+        <h1 className="text-2xl font-semibold">New entry</h1>
+        <p className="text-sm text-ink-muted">
           Fill this in <em>before</em> placing the order. If you can&apos;t tick the boxes, the trade isn&apos;t there yet.
         </p>
       </div>
-      <Suspense fallback={<p className="text-white/40">Loading…</p>}>
+      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
         <Body />
       </Suspense>
     </div>

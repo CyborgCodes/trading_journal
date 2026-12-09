@@ -100,7 +100,7 @@ export function TradeForm({
             <label className="label">Direction</label>
             <div className="flex gap-2">
               {(["buy", "sell"] as const).map((d) => (
-                <label key={d} className={`btn flex-1 cursor-pointer border ${v.direction === d ? (d === "buy" ? "border-emerald-400 bg-emerald-500/15" : "border-rose-400 bg-rose-500/15") : "border-white/10"}`}>
+                <label key={d} className={`btn flex-1 cursor-pointer border ${v.direction === d ? (d === "buy" ? "border-good/40 bg-good/10" : "border-bad/40 bg-bad/10") : "border-line"}`}>
                   <input type="radio" name="direction" value={d} className="sr-only" checked={v.direction === d} onChange={set("direction")} />
                   {d.toUpperCase()}
                 </label>
@@ -196,7 +196,7 @@ export function TradeForm({
           <div>
             <label className="label">Opened at</label>
             <input name="opened_at" type="datetime-local" className="input" aria-describedby="opened-hint" />
-            <p id="opened-hint" className="mt-1 text-[11px] text-white/40">Empty = now</p>
+            <p id="opened-hint" className="mt-1 text-[11px] text-ink-muted">Empty = now</p>
           </div>
           <div className="col-span-2">
             <label className="label">Order type</label>
@@ -244,13 +244,13 @@ export function TradeForm({
               <input name="risk_usd" inputMode="decimal" className="input" placeholder="overrides the maths" value={v.risk_usd} onChange={set("risk_usd")} />
             </div>
           </div>
-          <p className="text-xs text-white/40">
+          <p className="text-xs text-ink-muted">
             Pip value per 1.00 lot: xxxUSD pairs ≈ $10. For others, take $/pip from MT5 ÷ lots
             (your EURJPY: $0.31 ÷ 0.05 ≈ $6.2). It&apos;s remembered per pair.
           </p>
 
           {riskUsd != null && riskPct != null ? (
-            <div className={`rounded-lg p-3 text-sm ${overRisk ? "bg-rose-500/10 text-rose-200" : "bg-emerald-500/10 text-emerald-200"}`}>
+            <div className={`rounded-lg p-3 text-sm ${overRisk ? "bg-bad/10 text-bad" : "bg-good/10 text-good"}`}>
               <div className="font-semibold">
                 Risking {fmtUsd(riskUsd)} = {riskPct.toFixed(1)}% of {fmtUsd(balance)}
                 {overRisk && ` · above your ${targetRiskPct}% rule`}
@@ -260,10 +260,10 @@ export function TradeForm({
               )}
             </div>
           ) : (
-            <p className="text-xs text-white/40">Enter entry, stop and lots to see what this trade risks.</p>
+            <p className="text-xs text-ink-muted">Enter entry, stop and lots to see what this trade risks.</p>
           )}
           {risk && (
-            <p className="text-xs text-white/60">
+            <p className="text-xs text-ink-soft">
               {risk.tooSmall
                 ? `For ${targetRiskPct}% you'd need under ${MIN_LOT} lots. The minimum (${MIN_LOT}) risks ${risk.minLotRiskPct?.toFixed(1)}%. A tighter stop or a bigger account fixes that.`
                 : `For ${targetRiskPct}% risk: ${risk.suggestedLots.toFixed(2)} lots.`}
@@ -276,14 +276,14 @@ export function TradeForm({
           {rr != null && (
             <div className="card flex items-baseline justify-between py-3">
               <span className="label mb-0">Planned R:R</span>
-              <span className={`text-xl font-semibold tabular-nums ${rr >= 2 ? "text-emerald-400" : "text-amber-300"}`}>
-                {rr.toFixed(1)} : 1 {slPips != null && <span className="text-xs font-normal text-white/50">· SL {slPips.toFixed(1)} pips</span>}
+              <span className={`text-xl font-semibold tabular-nums ${rr >= 2 ? "text-good" : "text-warn"}`}>
+                {rr.toFixed(1)} : 1 {slPips != null && <span className="text-xs font-normal text-ink-muted">· SL {slPips.toFixed(1)} pips</span>}
               </span>
             </div>
           )}
           {zone === "early" && (
-            <div className="card border-rose-500/50 bg-rose-500/10 text-sm">
-              <span className="font-semibold text-rose-300">⚠ FOMO check: </span>
+            <div className="card border-bad/40 bg-bad/10 text-sm">
+              <span className="font-semibold text-bad">⚠ FOMO check: </span>
               entry is {v.direction === "buy" ? "above" : "below"} your zone. Set a limit at the zone and walk away.
             </div>
           )}
@@ -294,11 +294,11 @@ export function TradeForm({
           <legend className="px-1 text-sm font-semibold">Mindset</legend>
           <div>
             <label className="label">How do you feel? (1 calm … 5 urgent / FOMO)</label>
-            <input type="range" name="emotion_before" min={1} max={5} defaultValue={2} className="w-full accent-emerald-400" />
+            <input type="range" name="emotion_before" min={1} max={5} defaultValue={2} className="w-full accent-good" />
           </div>
           <div className="flex flex-wrap gap-2">
             {EMOTIONS.map((e) => (
-              <label key={e} className="chip cursor-pointer border border-white/10 has-[:checked]:border-amber-400 has-[:checked]:bg-amber-500/15">
+              <label key={e} className="chip cursor-pointer border border-line has-[:checked]:border-warn has-[:checked]:bg-warn/10">
                 <input type="checkbox" name="emotion_tags" value={e} className="sr-only" />
                 {e}
               </label>
@@ -309,7 +309,7 @@ export function TradeForm({
             <textarea
               name="thesis"
               rows={4}
-              className="input"
+              className="input ruled"
               placeholder={"Why this trade? (4H bullish, impulse broke LH, 61.8 + support)\nTarget and what's in the way? (TP 175.901, resistance 175.466 → partial there)\nWhat would prove me wrong?"}
             />
           </div>
@@ -324,22 +324,22 @@ export function TradeForm({
       <aside className="space-y-3 md:sticky md:top-20 md:self-start">
         <div className="card">
           <div className="label">Planned R:R</div>
-          <div className={`text-3xl font-semibold tabular-nums ${rr != null && rr >= 2 ? "text-emerald-400" : rr != null ? "text-amber-300" : ""}`}>
+          <div className={`text-3xl font-semibold tabular-nums ${rr != null && rr >= 2 ? "text-good" : rr != null ? "text-warn" : ""}`}>
             {rr == null ? "–" : fmtR(rr, 1).replace("R", "")}
-            <span className="text-base text-white/40"> : 1</span>
+            <span className="text-base text-ink-muted"> : 1</span>
           </div>
-          {slPips != null && <div className="text-xs text-white/50">SL {slPips.toFixed(1)} pips</div>}
+          {slPips != null && <div className="text-xs text-ink-muted">SL {slPips.toFixed(1)} pips</div>}
           {riskUsd != null && riskPct != null && (
-            <div className={`text-xs ${overRisk ? "text-rose-300" : "text-white/50"}`}>
+            <div className={`text-xs ${overRisk ? "text-bad" : "text-ink-muted"}`}>
               Risk {fmtUsd(riskUsd)} · {riskPct.toFixed(1)}% of account
             </div>
           )}
-          {slWrongSide && <div className="mt-1 text-xs text-rose-300">Stop is on the wrong side of entry for a {v.direction}.</div>}
+          {slWrongSide && <div className="mt-1 text-xs text-bad">Stop is on the wrong side of entry for a {v.direction}.</div>}
         </div>
 
         {zone === "early" && (
-          <div className="card border-rose-500/50 bg-rose-500/10 text-sm">
-            <div className="font-semibold text-rose-300">⚠ FOMO check</div>
+          <div className="card border-bad/40 bg-bad/10 text-sm">
+            <div className="font-semibold text-bad">⚠ FOMO check</div>
             Your entry is {v.direction === "buy" ? "above" : "below"} your zone. Price hasn&apos;t pulled back yet. This is the
             exact mistake that costs you most. Set a limit at the zone and walk away.
           </div>
@@ -349,7 +349,7 @@ export function TradeForm({
           <div className="label">Setup checklist</div>
           <ul className="space-y-1 text-sm">
             {items.map((i) => (
-              <li key={i.key} className={i.ok ? "text-emerald-300" : "text-white/50"}>
+              <li key={i.key} className={i.ok ? "text-good" : "text-ink-muted"}>
                 {i.ok ? "✓" : "○"} {i.label}
               </li>
             ))}
@@ -357,14 +357,14 @@ export function TradeForm({
         </div>
 
         {failed.length > 0 && (
-          <div className="card border-amber-500/30">
-            <label className="label text-amber-300">Off-plan: why take it anyway?</label>
+          <div className="card border-warn/40">
+            <label className="label text-warn">Off-plan: why take it anyway?</label>
             <textarea name="rule_break_reason" required rows={3} className="input" placeholder="Be honest. This gets tagged and compared to your A-setups." />
           </div>
         )}
 
         {locked && (
-          <label className="card flex gap-2 border-rose-500/40 text-sm">
+          <label className="card flex gap-2 border-bad/40 text-sm">
             <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
             <span>I&apos;m past my daily limit and I&apos;m breaking my own rule.</span>
           </label>
@@ -391,7 +391,7 @@ function Check({
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 text-sm">
-      <input type="checkbox" name={name} checked={checked} onChange={onChange} className="mt-0.5 accent-emerald-400" />
+      <input type="checkbox" name={name} checked={checked} onChange={onChange} className="mt-0.5 accent-good" />
       <span>{children}</span>
     </label>
   );

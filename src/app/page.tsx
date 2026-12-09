@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getAccount, getStats, todayGuard } from "@/lib/queries";
+import { getAccount, getStats, getTz, todayGuard } from "@/lib/queries";
 import { fmtPct, fmtR, fmtUsd } from "@/lib/calc";
 import { Compare, EquityCurve, GuardBanner, RText, Stat } from "@/components/ui";
 
 export default function Page() {
   return (
-    <Suspense fallback={<p className="text-white/40">Loading…</p>}>
+    <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
       <Dashboard />
     </Suspense>
   );
@@ -24,17 +24,23 @@ const EXIT_LABEL: Record<string, string> = {
 
 async function Dashboard() {
   await connection();
-  const [s, guard, acct] = await Promise.all([getStats(), todayGuard(), getAccount()]);
+  const [s, guard, acct, tz] = await Promise.all([getStats(), todayGuard(), getAccount(), getTz()]);
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
   const o = s.overall;
   const lastWeek = s.weeks[0]?.[1];
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-semibold">{today}</h1>
+        <p className="hand text-ink-soft">Wait for the zone. Let the trade work.</p>
+      </div>
+
       <GuardBanner guard={guard} />
 
       {o.n === 0 && (
-        <div className="card text-sm text-white/70">
-          <p className="font-medium text-white">Welcome. Log your first setup before you place the order.</p>
+        <div className="card text-sm text-ink-soft">
+          <p className="font-medium text-ink">Welcome. Log your first setup before you place the order.</p>
           <p className="mt-1">
             Set your risk rules first in <Link href="/settings" className="underline">Rules</Link>, then hit{" "}
             <Link href="/trades/new" className="underline">+ New setup</Link>. The checklist follows the 8 steps:
@@ -115,14 +121,14 @@ async function Dashboard() {
       <section className="grid gap-3 md:grid-cols-3">
         <div className="card md:col-span-2">
           <div className="label">Trade management: how trades end</div>
-          {Object.keys(s.byExit).length === 0 && <p className="text-sm text-white/40">No closed trades yet.</p>}
+          {Object.keys(s.byExit).length === 0 && <p className="text-sm text-ink-muted">No closed trades yet.</p>}
           <table className="w-full text-sm">
             <tbody>
               {Object.entries(s.byExit).map(([k, b]) => (
-                <tr key={k} className="border-b border-white/5 last:border-0">
+                <tr key={k} className="border-b border-line/70 last:border-0">
                   <td className="py-1.5">{EXIT_LABEL[k] ?? k}</td>
-                  <td className="text-right tabular-nums text-white/60">{b.n}</td>
-                  <td className="text-right tabular-nums text-white/60">{fmtPct(b.n / o.n)}</td>
+                  <td className="text-right tabular-nums text-ink-soft">{b.n}</td>
+                  <td className="text-right tabular-nums text-ink-soft">{fmtPct(b.n / o.n)}</td>
                   <td className="w-24 text-right">
                     <RText r={b.totalR / b.n} />
                   </td>
@@ -169,37 +175,37 @@ async function Dashboard() {
           {Object.entries(s.byFib).map(([k, b]) => (
             <div key={k} className="flex justify-between py-1 text-sm">
               <span>{k === "none" ? "No fib" : `${k}%`}</span>
-              <span className="flex gap-4 tabular-nums text-white/60">
+              <span className="flex gap-4 tabular-nums text-ink-soft">
                 {b.n} trades · <RText r={b.totalR / b.n} /> avg
               </span>
             </div>
           ))}
-          {!Object.keys(s.byFib).length && <p className="text-sm text-white/40">No data yet.</p>}
+          {!Object.keys(s.byFib).length && <p className="text-sm text-ink-muted">No data yet.</p>}
         </div>
         <div className="card">
           <div className="label">Results by trend timeframe & impulse type</div>
           {[...Object.entries(s.byTrendTf).map(([k, b]) => [`Trend ${k}`, b] as const), ...Object.entries(s.byImpulse).map(([k, b]) => [k === "not set" ? "Impulse not set" : `${k[0].toUpperCase()}${k.slice(1)} impulse`, b] as const)].map(([k, b]) => (
             <div key={k} className="flex justify-between py-1 text-sm">
               <span>{k}</span>
-              <span className="flex gap-4 tabular-nums text-white/60">
+              <span className="flex gap-4 tabular-nums text-ink-soft">
                 {b.n} trades · <RText r={b.totalR / b.n} /> avg
               </span>
             </div>
           ))}
-          {!Object.keys(s.byTrendTf).length && <p className="text-sm text-white/40">No data yet.</p>}
+          {!Object.keys(s.byTrendTf).length && <p className="text-sm text-ink-muted">No data yet.</p>}
         </div>
         <div className="card">
           <div className="label">Weekly discipline</div>
           {s.weeks.slice(0, 8).map(([wk, w]) => (
             <div key={wk} className="flex justify-between py-1 text-sm">
-              <span className="text-white/60">Week of {wk}</span>
+              <span className="text-ink-soft">Week of {wk}</span>
               <span className="flex gap-4 tabular-nums">
                 <span>{fmtPct(w.onPlan / w.n)} on-plan</span>
                 <RText r={w.r} />
               </span>
             </div>
           ))}
-          {!s.weeks.length && <p className="text-sm text-white/40">No trades yet.</p>}
+          {!s.weeks.length && <p className="text-sm text-ink-muted">No trades yet.</p>}
         </div>
       </section>
     </div>

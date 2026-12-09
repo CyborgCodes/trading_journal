@@ -13,8 +13,8 @@ export function LoginForm() {
         <label className="label" htmlFor="password">Password</label>
         <input id="password" name="password" type="password" autoComplete="current-password" required autoFocus className="input" />
       </div>
-      {error && <p className="text-sm text-rose-300">{error}</p>}
-      <button className="btn-primary w-full" disabled={pending}>{pending ? "Checking…" : "Open diary"}</button>
+      {error && <p className="text-sm text-bad">{error}</p>}
+      <button className="btn-primary w-full" disabled={pending}>{pending ? "Checking…" : "Open journal"}</button>
     </form>
   );
 }

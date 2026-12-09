@@ -1,4 +1,4 @@
-# Trading Diary
+# Trading Journal
 
 A local trade journal built around the Ants Analysis 8-step price-action method
 (trend → impulse → corrective pullback → zone → SL → TP → limit order → trail),
