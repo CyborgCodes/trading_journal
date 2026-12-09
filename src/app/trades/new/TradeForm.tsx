@@ -134,7 +134,7 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
 
         {/* 4. Steps 5-7 */}
         <fieldset className="card grid grid-cols-2 gap-3 md:grid-cols-4">
-          <legend className="px-1 text-sm font-semibold">Steps 5–7 · Order</legend>
+          <legend className="px-1 text-sm font-semibold">Steps 5–7 · Levels & entry</legend>
           <div>
             <label className="label">Entry</label>
             <input name="entry_price" required inputMode="decimal" className="input" value={v.entry_price} onChange={set("entry_price")} />
@@ -155,7 +155,7 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
             <label className="label">Order type</label>
             <select name="order_type" className="input" value={v.order_type} onChange={set("order_type")}>
               <option value="limit">Limit order at zone</option>
-              <option value="market">Market (instant)</option>
+              <option value="market">Manual entry (market)</option>
             </select>
           </div>
           <div className="col-span-2">
@@ -205,8 +205,13 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
             ))}
           </div>
           <div>
-            <label className="label">Thesis (one sentence)</label>
-            <input name="thesis" className="input" placeholder="4H bearish, impulse broke HL, waiting for 61.8 + resistance retest" />
+            <label className="label">Thought process</label>
+            <textarea
+              name="thesis"
+              rows={4}
+              className="input"
+              placeholder={"Why this trade? (4H bullish, impulse broke LH, 61.8 + support)\nTarget and what's in the way? (TP 175.901, resistance 175.466 → partial there)\nWhat would prove me wrong?"}
+            />
           </div>
           <div>
             <label className="label">TradingView snapshot link (before)</label>
@@ -236,7 +241,7 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
         )}
 
         <div className="card">
-          <div className="label">8-step checklist</div>
+          <div className="label">Setup checklist</div>
           <ul className="space-y-1 text-sm">
             {items.map((i) => (
               <li key={i.key} className={i.ok ? "text-emerald-300" : "text-white/50"}>

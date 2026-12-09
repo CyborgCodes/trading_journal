@@ -123,12 +123,14 @@ export async function addExit(f: FormData) {
   if (price == null || fraction <= 0) throw new Error("Exit price required");
 
   const at = isoFrom(f, "at");
-  await q("INSERT INTO exits (trade_id, at, price, fraction, kind, note) VALUES ($1,$2,$3,$4,$5,$6)", [
+  const reason = str(f, "reason") === "emotional" ? "emotional" : "planned";
+  await q("INSERT INTO exits (trade_id, at, price, fraction, kind, reason, note) VALUES ($1,$2,$3,$4,$5,$6,$7)", [
     id,
     at,
     price,
     fraction,
     kind,
+    reason,
     str(f, "note"),
   ]);
   if (remaining - fraction <= 1e-9) {

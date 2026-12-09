@@ -6,6 +6,7 @@ import {
   type StopEvent,
   type Trade,
   exitType,
+  hasEmotionalExit,
   isOnPlan,
   mfeR,
   realizedR,
@@ -105,6 +106,10 @@ export async function getStats() {
   const byFib: Record<string, Bucket> = {};
   const withPartial = bucket();
   const noPartial = bucket();
+  const plannedExit = bucket();
+  const emotionalExit = bucket();
+  let leftOnTable = 0; // R the market offered but emotional exits gave up
+  let leftN = 0;
 
   let capSum = 0;
   let capN = 0;
@@ -125,10 +130,17 @@ export async function getStats() {
     add((byFib[t.fib_level || "none"] ??= bucket()), t.r);
     add(t.exits.some((e) => e.kind === "partial") ? withPartial : noPartial, t.r);
 
+    const emotional = hasEmotionalExit(t.exits);
+    add(emotional ? emotionalExit : plannedExit, t.r);
+
     const m = mfeR(t);
     if (m != null && m > 0.1) {
       capSum += Math.max(t.r, 0) / m;
       capN++;
+      if (emotional) {
+        leftOnTable += Math.max(0, m - t.r);
+        leftN++;
+      }
     }
     if (et === "trail" || et === "be") {
       trailedOrBeOut++;
@@ -164,6 +176,9 @@ export async function getStats() {
     byFib,
     withPartial,
     noPartial,
+    plannedExit,
+    emotionalExit,
+    leftOnTableAvg: leftN ? leftOnTable / leftN : null,
     captureRatio: capN ? capSum / capN : null,
     trailedOutThenTp,
     trailedOrBeOut,

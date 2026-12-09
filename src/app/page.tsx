@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getStats, todayGuard } from "@/lib/queries";
-import { fmtPct } from "@/lib/calc";
+import { fmtPct, fmtR } from "@/lib/calc";
 import { Compare, EquityCurve, GuardBanner, RText, Stat } from "@/components/ui";
 
 export default function Page() {
@@ -38,7 +38,7 @@ async function Dashboard() {
           <p className="mt-1">
             Set your risk rules first in <Link href="/settings" className="underline">Rules</Link>, then hit{" "}
             <Link href="/trades/new" className="underline">+ New setup</Link>. The checklist follows the 8 steps:
-            trend → impulse → corrective pullback → zone (S/R + fib) → SL → TP → limit order → manage.
+            trend → impulse → corrective pullback → zone (S/R + fib) → SL → TP → entry in the zone → manage.
           </p>
         </div>
       )}
@@ -49,7 +49,7 @@ async function Dashboard() {
         <Stat
           label="Discipline this week"
           value={lastWeek ? fmtPct(lastWeek.onPlan / lastWeek.n) : "–"}
-          hint="trades that followed all 8 steps"
+          hint="trades that followed every checklist step"
           tone={lastWeek ? (lastWeek.onPlan / lastWeek.n >= 0.8 ? "good" : "bad") : undefined}
         />
         <Stat
@@ -70,10 +70,25 @@ async function Dashboard() {
           note="Early = bought above / sold below your planned zone. If the bottom row is worse, the data is telling you to wait."
         />
         <Compare
+          title="Your #2 leak: exiting out of fear"
+          a={s.plannedExit}
+          b={s.emotionalExit}
+          aLabel="Planned exits (TP / trail / structure)"
+          bLabel="Emotional exits (fear / impatience)"
+          note={
+            s.leftOnTableAvg != null
+              ? `On emotional exits, the market went on to offer ${fmtR(s.leftOnTableAvg)} more than you kept, on average.`
+              : "Add the best price reached in each review to see what early exits leave on the table."
+          }
+        />
+      </section>
+
+      <section>
+        <Compare
           title="Following the plan"
           a={s.onPlan}
           b={s.offPlan}
-          aLabel="A-setups (all 8 steps)"
+          aLabel="A-setups (every checklist step)"
           bLabel="Off-plan trades"
         />
       </section>

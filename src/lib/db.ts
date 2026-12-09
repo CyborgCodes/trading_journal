@@ -69,6 +69,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS stop_events_trade_idx ON stop_events(trade_id)`,
   `CREATE INDEX IF NOT EXISTS exits_trade_idx ON exits(trade_id)`,
+  // v2: why you exited: 'planned' (TP, trailed stop, structure) or 'emotional' (fear, impatience)
+  `ALTER TABLE exits ADD COLUMN IF NOT EXISTS reason TEXT`,
 ];
 
 let ready: Promise<void> | null = null;

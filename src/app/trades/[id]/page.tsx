@@ -142,6 +142,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 <li key={e.id} className="flex items-center justify-between">
                   <span>
                     {EXIT_LABEL[e.kind]} · {fmtPct(e.fraction)} @ {fmtPrice(t.pair, e.price)}
+                    {e.reason === "emotional" && <span className="chip ml-2 bg-amber-500/15 text-amber-300">emotional</span>}
                     {e.note && <span className="text-white/50"> · {e.note}</span>}
                     <span className="ml-2 text-xs text-white/30">{fmtTime(e.at, tz)}</span>
                   </span>
@@ -166,7 +167,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                 </select>
                 <input name="price" required inputMode="decimal" placeholder="Exit price" className="input" />
                 <input name="percent" inputMode="decimal" placeholder="% (partial)" className="input" defaultValue={50} />
-                <input name="note" placeholder="why?" className="input md:col-span-2" />
+                <select name="reason" className="input" defaultValue="planned" aria-label="Why did you exit?">
+                  <option value="planned">Planned: TP / trail / structure</option>
+                  <option value="emotional">Emotional: fear / impatience</option>
+                </select>
+                <input name="note" placeholder="what made you exit?" className="input md:col-span-2" />
                 <SubmitButton className="btn-ghost">Record exit</SubmitButton>
               </form>
             )}
@@ -219,7 +224,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </div>
           <div className="card space-y-2 text-sm">
             <div className="label">Context</div>
-            {t.thesis && <p>{t.thesis}</p>}
+            {t.thesis && <p className="whitespace-pre-wrap">{t.thesis}</p>}
             <p className="text-white/60">
               Feeling {t.emotion_before ?? "?"}/5 {t.emotion_tags && `· ${t.emotion_tags}`}
             </p>

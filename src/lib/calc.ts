@@ -53,6 +53,7 @@ export type Exit = {
   price: number;
   fraction: number;
   kind: "partial" | "tp" | "sl" | "trail" | "be" | "manual";
+  reason: "planned" | "emotional" | null;
   note: string | null;
 };
 
@@ -117,9 +118,13 @@ export function checklist(t: Trade): ChecklistItem[] {
     },
     { key: "inzone", label: "Entered INSIDE the zone (no FOMO)", ok: zs === "in-zone" },
     { key: "retest", label: "5m/15m retest confirmed", ok: !!t.retest_ok },
-    { key: "limit", label: "Limit order, not market", ok: t.order_type === "limit" },
     { key: "tp", label: "SL + TP set (impulse projection)", ok: t.tp_price != null },
   ];
+}
+
+/** A trade with any exit taken out of fear or impatience rather than the plan. */
+export function hasEmotionalExit(exits: Exit[]) {
+  return exits.some((e) => e.reason === "emotional");
 }
 
 export function isOnPlan(t: Trade) {
