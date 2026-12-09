@@ -1,69 +1,169 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { getStats, todayGuard } from "@/lib/queries";
+import { fmtPct } from "@/lib/calc";
+import { Compare, EquityCurve, GuardBanner, RText, Stat } from "@/components/ui";
 
-export default function Home() {
+export default function Page() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <Suspense fallback={<p className="text-white/40">Loading…</p>}>
+      <Dashboard />
+    </Suspense>
+  );
+}
+
+const EXIT_LABEL: Record<string, string> = {
+  tp: "TP hit",
+  trail: "Trailed out",
+  be: "Break-even",
+  sl: "Full stop",
+  manual: "Manual close",
+  partial: "Partial only",
+};
+
+async function Dashboard() {
+  await connection();
+  const [s, guard] = await Promise.all([getStats(), todayGuard()]);
+  const o = s.overall;
+  const lastWeek = s.weeks[0]?.[1];
+
+  return (
+    <div className="space-y-6">
+      <GuardBanner guard={guard} />
+
+      {o.n === 0 && (
+        <div className="card text-sm text-white/70">
+          <p className="font-medium text-white">Welcome. Log your first setup before you place the order.</p>
+          <p className="mt-1">
+            Set your risk rules first in <Link href="/settings" className="underline">Rules</Link>, then hit{" "}
+            <Link href="/trades/new" className="underline">+ New setup</Link>. The checklist follows the 8 steps:
+            trend → impulse → corrective pullback → zone (S/R + fib) → SL → TP → limit order → manage.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Expectancy" value={<RText r={o.n ? o.totalR / o.n : null} />} hint={`${o.n} closed trades`} />
+        <Stat label="Total" value={<RText r={o.totalR} />} hint={`win rate ${o.n ? fmtPct(o.wins / o.n) : "–"}`} />
+        <Stat
+          label="Discipline this week"
+          value={lastWeek ? fmtPct(lastWeek.onPlan / lastWeek.n) : "–"}
+          hint="trades that followed all 8 steps"
+          tone={lastWeek ? (lastWeek.onPlan / lastWeek.n >= 0.8 ? "good" : "bad") : undefined}
+        />
+        <Stat
+          label="Patience"
+          value={s.patience.missed + s.patience.cancelled}
+          hint="setups you didn't chase (missed / cancelled). That's a win."
+          tone="good"
+        />
+      </section>
+
+      <section className="grid gap-3 md:grid-cols-2">
+        <Compare
+          title="Your #1 leak: entering before the zone"
+          a={s.inZone}
+          b={s.early}
+          aLabel="Waited for the zone"
+          bLabel="FOMO early entry"
+          note="Early = bought above / sold below your planned zone. If the bottom row is worse, the data is telling you to wait."
+        />
+        <Compare
+          title="Following the plan"
+          a={s.onPlan}
+          b={s.offPlan}
+          aLabel="A-setups (all 8 steps)"
+          bLabel="Off-plan trades"
+        />
+      </section>
+
+      <section className="card">
+        <div className="mb-2 flex items-baseline justify-between">
+          <div className="label">Equity curve (R)</div>
+          <RText r={o.totalR} />
         </div>
-      </main>
+        <EquityCurve points={s.equity} />
+      </section>
+
+      <section className="grid gap-3 md:grid-cols-3">
+        <div className="card md:col-span-2">
+          <div className="label">Trade management: how trades end</div>
+          {Object.keys(s.byExit).length === 0 && <p className="text-sm text-white/40">No closed trades yet.</p>}
+          <table className="w-full text-sm">
+            <tbody>
+              {Object.entries(s.byExit).map(([k, b]) => (
+                <tr key={k} className="border-b border-white/5 last:border-0">
+                  <td className="py-1.5">{EXIT_LABEL[k] ?? k}</td>
+                  <td className="text-right tabular-nums text-white/60">{b.n}</td>
+                  <td className="text-right tabular-nums text-white/60">{fmtPct(b.n / o.n)}</td>
+                  <td className="w-24 text-right">
+                    <RText r={b.totalR / b.n} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="space-y-3">
+          <Stat
+            label="Capture ratio"
+            value={s.captureRatio == null ? "–" : fmtPct(s.captureRatio)}
+            hint="realized R ÷ best R the trade offered (needs MFE in review)"
+          />
+          <Stat
+            label="Trailed out, then TP hit"
+            value={`${s.trailedOutThenTp}/${s.trailedOrBeOut}`}
+            hint="high = trailing / BE too tight"
+            tone={s.trailedOrBeOut && s.trailedOutThenTp / s.trailedOrBeOut > 0.4 ? "warn" : undefined}
+          />
+        </div>
+      </section>
+
+      <section className="grid gap-3 md:grid-cols-3">
+        <Stat
+          label="Off-structure stop moves"
+          value={s.premature}
+          hint="BE/trail moved without a structure break"
+          tone={s.premature ? "warn" : undefined}
+        />
+        <Stat label="Stops moved further away" value={s.movedAway} hint="should always be 0" tone={s.movedAway ? "bad" : "good"} />
+        <Compare
+          title="Partial profits"
+          a={s.withPartial}
+          b={s.noPartial}
+          aLabel="Took a partial"
+          bLabel="No partial"
+        />
+      </section>
+
+      <section className="grid gap-3 md:grid-cols-2">
+        <div className="card">
+          <div className="label">Results by fib entry level</div>
+          {Object.entries(s.byFib).map(([k, b]) => (
+            <div key={k} className="flex justify-between py-1 text-sm">
+              <span>{k === "none" ? "No fib" : `${k}%`}</span>
+              <span className="flex gap-4 tabular-nums text-white/60">
+                {b.n} trades · <RText r={b.totalR / b.n} /> avg
+              </span>
+            </div>
+          ))}
+          {!Object.keys(s.byFib).length && <p className="text-sm text-white/40">No data yet.</p>}
+        </div>
+        <div className="card">
+          <div className="label">Weekly discipline</div>
+          {s.weeks.slice(0, 8).map(([wk, w]) => (
+            <div key={wk} className="flex justify-between py-1 text-sm">
+              <span className="text-white/60">Week of {wk}</span>
+              <span className="flex gap-4 tabular-nums">
+                <span>{fmtPct(w.onPlan / w.n)} on-plan</span>
+                <RText r={w.r} />
+              </span>
+            </div>
+          ))}
+          {!s.weeks.length && <p className="text-sm text-white/40">No trades yet.</p>}
+        </div>
+      </section>
     </div>
   );
 }

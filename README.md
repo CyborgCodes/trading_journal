@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Trading Diary
 
-## Getting Started
+A local trade journal built around the Ants Analysis 8-step price-action method
+(trend → impulse → corrective pullback → zone → SL → TP → limit order → trail),
+with a focus on **patience** (no FOMO early entries) and **stop management**.
 
-First, run the development server:
+## Live
+
+**https://trading-diary.vercel.app**: hosted on Vercel (team `cyborgcodes-projects`, project
+`trading-diary`), data in Neon Postgres (`trading-diary-db`, added via the Vercel Marketplace).
+
+Login is a single password from the `APP_PASSWORD` env var on Vercel. Changing it logs every
+device out. Production refuses all access until it's set.
+
+On your phone: open the URL → log in once → Share → *Add to Home Screen*.
+
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npx vercel@latest env pull .env.local --yes   # DATABASE_URL etc.
+npm install
+npm run dev                                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Locally there's no login unless you set `APP_PASSWORD`. Note: local dev uses the **same
+database** as production, so anything you log locally shows up live.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx vercel@latest deploy --prod
+```
 
-## Learn More
+## Workflow
 
-To learn more about Next.js, take a look at the following resources:
+1. **Before the order:** `+ New setup`. Tick the checklist, enter the zone and levels.
+   Entering outside your zone flags the trade as a *FOMO early entry*; any failed
+   step requires a written reason and tags it *off-plan*.
+2. **Limit waiting:** mark it filled, or *missed* (price never came, so you didn't chase).
+3. **Live:** log each stop move (BE / trail / moved away, structure-based or not)
+   and each exit (partials supported).
+4. **After:** add the best price reached (MFE), whether TP was hit after you exited,
+   a TradingView snapshot link and one lesson.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Roadmap ideas
+- Import closed trades from MT5 (account history export) to avoid manual entry
+- Screenshot uploads, weekly review page, CSV export
