@@ -21,6 +21,7 @@ const nav = [
   { href: "/", label: "Dashboard", icon: "📊" },
   { href: "/trades", label: "Trades", icon: "📒" },
   { href: "/trades/new", label: "New", icon: "➕" },
+  { href: "/review", label: "Review", icon: "🗓️" },
   { href: "/settings", label: "Rules", icon: "⚙️" },
 ];
 
@@ -51,7 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto max-w-5xl px-3 py-4 pb-28 md:px-4 md:py-6 md:pb-6">{children}</main>
 
         {/* Mobile tab bar */}
-        <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t border-white/10 bg-[#0b0d10]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-white/10 bg-[#0b0d10]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] active:text-white ${n.href === "/trades/new" ? "font-semibold text-emerald-400" : "text-white/60"}`}>
               {n.href === "/trades/new" ? (

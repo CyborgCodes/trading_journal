@@ -71,6 +71,18 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS exits_trade_idx ON exits(trade_id)`,
   // v2: why you exited: 'planned' (TP, trailed stop, structure) or 'emotional' (fear, impatience)
   `ALTER TABLE exits ADD COLUMN IF NOT EXISTS reason TEXT`,
+  // v3: position size in money, and a running notes timeline per trade
+  `ALTER TABLE trades ADD COLUMN IF NOT EXISTS lots DOUBLE PRECISION`,
+  `ALTER TABLE trades ADD COLUMN IF NOT EXISTS pip_value DOUBLE PRECISION`,
+  `ALTER TABLE trades ADD COLUMN IF NOT EXISTS risk_usd DOUBLE PRECISION`,
+  `CREATE TABLE IF NOT EXISTS trade_notes (
+    id SERIAL PRIMARY KEY,
+    trade_id INTEGER NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    text TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS trade_notes_trade_idx ON trade_notes(trade_id)`,
+  `CREATE TABLE IF NOT EXISTS weekly_reviews (week TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 ];
 
 let ready: Promise<void> | null = null;

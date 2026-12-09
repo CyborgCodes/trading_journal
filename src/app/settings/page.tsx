@@ -25,7 +25,7 @@ async function Form({ searchParams }: { searchParams: Promise<Record<string, str
   return (
     <form action={updateSettings} className="card grid gap-4 sm:grid-cols-2">
       {saved && <p className="text-sm text-emerald-300 sm:col-span-2">✓ Saved</p>}
-      <Field name="balance" label="Account balance" value={s.balance} />
+      <Field name="balance" label="Starting balance ($)" value={s.balance} hint="What the account had when you started journaling. Results are added automatically." />
       <Field name="risk_pct" label="Risk per trade (%)" value={s.risk_pct} hint="Fixed. 0.5–1% while you build discipline." />
       <Field name="daily_max_loss_pct" label="Daily max loss (%)" value={s.daily_max_loss_pct} hint="Hit it, and the app tells you to stop." />
       <Field name="max_trades_per_day" label="Max trades per day" value={s.max_trades_per_day} hint="Fewer trades = more waiting for the zone." />

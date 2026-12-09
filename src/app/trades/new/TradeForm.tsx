@@ -3,11 +3,21 @@
 import { useMemo, useState } from "react";
 import { createTrade } from "@/lib/actions";
 import { SubmitButton } from "@/components/SubmitButton";
-import { checklist, fmtR, pips, plannedRR, type Trade, zoneStatus } from "@/lib/calc";
+import { checklist, defaultPipValue, fmtR, fmtUsd, MIN_LOT, pips, plannedRR, positionRisk, type Trade, zoneStatus } from "@/lib/calc";
 
 const EMOTIONS = ["FOMO", "revenge", "bored", "impatient", "confident", "calm", "tired"];
 
-export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked: boolean }) {
+export function TradeForm({
+  targetRiskPct,
+  balance,
+  pipValues,
+  locked,
+}: {
+  targetRiskPct: number;
+  balance: number;
+  pipValues: Record<string, number>;
+  locked: boolean;
+}) {
   const [v, setV] = useState({
     pair: "",
     direction: "sell" as "buy" | "sell",
@@ -24,6 +34,9 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
     entry_price: "",
     sl_initial: "",
     tp_price: "",
+    lots: "",
+    pip_value: "",
+    risk_usd: "",
   });
   const [override, setOverride] = useState(false);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -54,6 +67,21 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
   const zone = ready ? zoneStatus(t) : "no-zone";
   const rr = ready ? plannedRR(t) : null;
   const slPips = ready && v.pair ? pips(v.pair, Math.abs(t.entry_price - t.sl_initial)) : null;
+  // Pip value: what you typed, else what you used last time on this pair, else $10 for xxxUSD pairs.
+  const pairKey = v.pair.trim().toUpperCase();
+  const pipValueUsed = n(v.pip_value) ?? pipValues[pairKey] ?? defaultPipValue(pairKey);
+  const risk = positionRisk({
+    slPips,
+    pipValue: pipValueUsed,
+    lots: n(v.lots),
+    balance,
+    targetRiskPct,
+  });
+  const mt5Risk = n(v.risk_usd);
+  const riskUsd = mt5Risk ?? risk?.riskUsd ?? null;
+  const riskPct = riskUsd != null && balance > 0 ? (riskUsd / balance) * 100 : null;
+  const overRisk = riskPct != null && riskPct > targetRiskPct + 0.05;
+
   const slWrongSide = ready && (v.direction === "buy" ? t.sl_initial > t.entry_price : t.sl_initial < t.entry_price);
 
   return (
@@ -148,8 +176,9 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
             <input name="tp_price" inputMode="decimal" className="input" placeholder="impulse length" value={v.tp_price} onChange={set("tp_price")} />
           </div>
           <div>
-            <label className="label">Risk %</label>
-            <input name="risk_pct" inputMode="decimal" className="input" defaultValue={defaultRisk} />
+            <label className="label">Opened at</label>
+            <input name="opened_at" type="datetime-local" className="input" aria-describedby="opened-hint" />
+            <p id="opened-hint" className="mt-1 text-[11px] text-white/40">Empty = now</p>
           </div>
           <div className="col-span-2">
             <label className="label">Order type</label>
@@ -169,6 +198,59 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
               <option value="open">Already filled, trade is live</option>
             </select>
           </div>
+        </fieldset>
+
+        {/* Position size: the money side of the trade */}
+        <fieldset className="card space-y-3">
+          <legend className="px-1 text-sm font-semibold">Position size</legend>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div>
+              <label className="label">Lots</label>
+              <input name="lots" inputMode="decimal" className="input" placeholder="0.01" value={v.lots} onChange={set("lots")} />
+            </div>
+            <div>
+              <label className="label">Pip value / 1 lot ($)</label>
+              <input
+                name={v.pip_value ? "pip_value" : undefined}
+                inputMode="decimal"
+                className="input"
+                placeholder={pipValueUsed != null ? String(pipValueUsed) : "e.g. 6.2"}
+                value={v.pip_value}
+                onChange={set("pip_value")}
+              />
+              {/* Persist the value actually used, even when it came from memory/defaults */}
+              {!v.pip_value && pipValueUsed != null && <input type="hidden" name="pip_value" value={pipValueUsed} />}
+            </div>
+            <div className="col-span-2 md:col-span-1">
+              <label className="label">Loss at SL in MT5 ($, optional)</label>
+              <input name="risk_usd" inputMode="decimal" className="input" placeholder="overrides the maths" value={v.risk_usd} onChange={set("risk_usd")} />
+            </div>
+          </div>
+          <p className="text-xs text-white/40">
+            Pip value per 1.00 lot: xxxUSD pairs ≈ $10. For others, take $/pip from MT5 ÷ lots
+            (your EURJPY: $0.31 ÷ 0.05 ≈ $6.2). It&apos;s remembered per pair.
+          </p>
+
+          {riskUsd != null && riskPct != null ? (
+            <div className={`rounded-lg p-3 text-sm ${overRisk ? "bg-rose-500/10 text-rose-200" : "bg-emerald-500/10 text-emerald-200"}`}>
+              <div className="font-semibold">
+                Risking {fmtUsd(riskUsd)} = {riskPct.toFixed(1)}% of {fmtUsd(balance)}
+                {overRisk && ` · above your ${targetRiskPct}% rule`}
+              </div>
+              {overRisk && riskPct >= 5 && (
+                <div className="mt-1 text-xs">5 losses in a row at this size ≈ −{(100 - 100 * Math.pow(1 - riskPct / 100, 5)).toFixed(0)}% of the account.</div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-white/40">Enter entry, stop and lots to see what this trade risks.</p>
+          )}
+          {risk && (
+            <p className="text-xs text-white/60">
+              {risk.tooSmall
+                ? `For ${targetRiskPct}% you'd need under ${MIN_LOT} lots. The minimum (${MIN_LOT}) risks ${risk.minLotRiskPct?.toFixed(1)}%. A tighter stop or a bigger account fixes that.`
+                : `For ${targetRiskPct}% risk: ${risk.suggestedLots.toFixed(2)} lots.`}
+            </p>
+          )}
         </fieldset>
 
         {/* Mobile: show R:R and the FOMO warning right under the prices */}
@@ -229,6 +311,11 @@ export function TradeForm({ defaultRisk, locked }: { defaultRisk: number; locked
             <span className="text-base text-white/40"> : 1</span>
           </div>
           {slPips != null && <div className="text-xs text-white/50">SL {slPips.toFixed(1)} pips</div>}
+          {riskUsd != null && riskPct != null && (
+            <div className={`text-xs ${overRisk ? "text-rose-300" : "text-white/50"}`}>
+              Risk {fmtUsd(riskUsd)} · {riskPct.toFixed(1)}% of account
+            </div>
+          )}
           {slWrongSide && <div className="mt-1 text-xs text-rose-300">Stop is on the wrong side of entry for a {v.direction}.</div>}
         </div>
 

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { todayGuard } from "@/lib/queries";
+import { getAccount, lastPipValues, todayGuard } from "@/lib/queries";
 import { GuardBanner } from "@/components/ui";
 import { TradeForm } from "./TradeForm";
 
@@ -22,11 +22,16 @@ export default function Page() {
 
 async function Body() {
   await connection();
-  const guard = await todayGuard();
+  const [guard, acct] = await Promise.all([todayGuard(), getAccount()]);
   return (
     <>
       <GuardBanner guard={guard} />
-      <TradeForm defaultRisk={guard.settings.risk_pct} locked={guard.locked} />
+      <TradeForm
+        targetRiskPct={guard.settings.risk_pct}
+        balance={acct.balance}
+        pipValues={lastPipValues(acct.trades)}
+        locked={guard.locked}
+      />
     </>
   );
 }

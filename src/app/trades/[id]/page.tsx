@@ -13,9 +13,10 @@ import {
   pips,
   plannedRR,
   rAt,
+  fmtUsd,
   fmtPrice,
 } from "@/lib/calc";
-import { addExit, addStopEvent, deleteRow, deleteTrade, saveReview, setStatus } from "@/lib/actions";
+import { addExit, addNote, addStopEvent, deleteNote, deleteRow, deleteTrade, saveReview, setStatus } from "@/lib/actions";
 import { PlanChip, RText, StatusChip } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 
@@ -56,8 +57,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <StatusChip status={t.status} />
         <PlanChip onPlan={t.onPlan} zone={t.zone} />
         {t.status === "closed" && (
-          <span className="ml-auto text-2xl font-semibold">
+          <span className="ml-auto text-right text-2xl font-semibold">
             <RText r={t.r} />
+            {t.usd != null && (
+              <span className={`block text-sm font-normal ${t.usd >= 0 ? "text-emerald-400/80" : "text-rose-400/80"}`}>{fmtUsd(t.usd)}</span>
+            )}
           </span>
         )}
       </div>
@@ -65,7 +69,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       {/* Levels */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Level label="Entry" v={fmtPrice(t.pair, t.entry_price)} />
-        <Level label="Initial SL" v={fmtPrice(t.pair, t.sl_initial)} sub={`${pips(t.pair, Math.abs(t.entry_price - t.sl_initial)).toFixed(1)} pips · ${t.risk_pct ?? "?"}% risk`} />
+        <Level label="Initial SL" v={fmtPrice(t.pair, t.sl_initial)} sub={`${pips(t.pair, Math.abs(t.entry_price - t.sl_initial)).toFixed(1)} pips · ${t.risk_usd != null ? `${fmtUsd(t.risk_usd)} · ` : ""}${t.risk_pct ?? "?"}%${t.lots ? ` · ${t.lots} lots` : ""}`} />
         <Level label="TP" v={t.tp_price == null ? null : fmtPrice(t.pair, t.tp_price)} sub={rr != null ? `planned ${fmtR(rr, 1)}` : undefined} />
         <Level label="Zone" v={t.zone_low != null ? `${fmtPrice(t.pair, t.zone_low)} – ${fmtPrice(t.pair, t.zone_high)}` : null} sub={t.fib_level && t.fib_level !== "none" ? `fib ${t.fib_level}%` : undefined} />
         <Level
@@ -172,10 +176,42 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
                   <option value="emotional">Emotional: fear / impatience</option>
                 </select>
                 <input name="note" placeholder="what made you exit?" className="input md:col-span-2" />
+                <input name="at" type="datetime-local" className="input" aria-label="Exit time (empty = now)" title="Exit time (empty = now)" />
                 <SubmitButton className="btn-ghost">Record exit</SubmitButton>
               </form>
             )}
             {t.partial_plan && <p className="mt-2 text-xs text-white/40">Partial plan: {t.partial_plan}</p>}
+          </section>
+
+          {/* Notes timeline: what you think and feel while the trade runs */}
+          <section className="card">
+            <div className="label">Notes · thought process</div>
+            {t.thesis && (
+              <div className="mb-2 rounded-lg bg-white/5 p-2 text-sm">
+                <span className="text-xs text-white/40">Plan · {fmtTime(t.created_at, tz)}</span>
+                <p className="whitespace-pre-wrap">{t.thesis}</p>
+              </div>
+            )}
+            <ul className="mb-3 space-y-2 text-sm">
+              {t.notes.map((n) => (
+                <li key={n.id} className="flex items-start justify-between gap-2 border-l-2 border-white/10 pl-3">
+                  <span>
+                    <span className="text-xs text-white/40">{fmtTime(n.at, tz)}</span>
+                    <span className="block whitespace-pre-wrap">{n.text}</span>
+                  </span>
+                  <form action={deleteNote}>
+                    <input type="hidden" name="trade_id" value={t.id} />
+                    <input type="hidden" name="note_id" value={n.id} />
+                    <button className="text-xs text-white/30 hover:text-rose-300" aria-label="Delete note">✕</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <form action={addNote} className="flex flex-col gap-2 md:flex-row">
+              <input type="hidden" name="trade_id" value={t.id} />
+              <textarea name="text" required rows={2} className="input flex-1" placeholder="What are you seeing / feeling right now? e.g. price stalling under 175.466, nervous" />
+              <SubmitButton className="btn-ghost md:self-end">Add note</SubmitButton>
+            </form>
           </section>
 
           {/* Review */}
@@ -224,7 +260,6 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </div>
           <div className="card space-y-2 text-sm">
             <div className="label">Context</div>
-            {t.thesis && <p className="whitespace-pre-wrap">{t.thesis}</p>}
             <p className="text-white/60">
               Feeling {t.emotion_before ?? "?"}/5 {t.emotion_tags && `· ${t.emotion_tags}`}
             </p>

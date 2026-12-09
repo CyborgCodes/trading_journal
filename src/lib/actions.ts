@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { q, saveSettings } from "./db";
-import { getTrade } from "./queries";
-import { filledFraction } from "./calc";
+import { getAccount, getTrade, getTz } from "./queries";
+import { filledFraction, localInputToIso, pips } from "./calc";
 import { SESSION_COOKIE, isValidSession } from "./session";
 
 // Server actions are reachable by direct POST, so each one checks the session itself.
@@ -26,9 +26,13 @@ const str = (f: FormData, k: string) => {
 };
 const bool = (f: FormData, k: string) => (f.get(k) ? 1 : 0);
 const now = () => new Date().toISOString();
-const isoFrom = (f: FormData, k: string) => {
+/** A datetime-local field, read in the user's timezone; empty means "now". Future times are clamped. */
+const isoFrom = async (f: FormData, k: string) => {
   const v = str(f, k);
-  return v ? new Date(v).toISOString() : now();
+  if (!v) return now();
+  const iso = localInputToIso(v, await getTz());
+  if (!iso) return now();
+  return iso > now() ? now() : iso;
 };
 
 function done(id?: number) {
@@ -46,16 +50,27 @@ export async function createTrade(f: FormData) {
   if (direction !== "buy" && direction !== "sell") throw new Error("Direction must be buy or sell");
 
   const filled = str(f, "status") === "open";
+  const when = await isoFrom(f, "opened_at");
+
+  // Money at risk: MT5's "loss at SL" if given, else SL pips × pip value × lots.
+  const lots = num(f, "lots");
+  const pipValue = num(f, "pip_value");
+  const slPips = pips(pair, Math.abs(entry - sl));
+  const riskUsd = num(f, "risk_usd") ?? (lots && pipValue ? slPips * pipValue * lots : null);
+  const acct = await getAccount(); // % of the CURRENT balance, not the starting one
+  const riskPct = riskUsd != null && acct.balance > 0 ? (riskUsd / acct.balance) * 100 : acct.settings.risk_pct;
+
   const [row] = await q<{ id: number }>(
     `INSERT INTO trades (
       created_at, pair, direction, htf_trend_ok, impulse_ok, corrective_ok,
       zone_low, zone_high, fib_level, sr_confluence, retest_ok, entry_tf, order_type,
       entry_price, sl_initial, tp_price, partial_plan, risk_pct, status,
-      rule_break_reason, emotion_before, emotion_tags, chart_before, thesis, opened_at
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+      rule_break_reason, emotion_before, emotion_tags, chart_before, thesis, opened_at,
+      lots, pip_value, risk_usd
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
     RETURNING id`,
     [
-      now(),
+      when,
       pair,
       direction,
       bool(f, "htf_trend_ok"),
@@ -72,14 +87,17 @@ export async function createTrade(f: FormData) {
       sl,
       num(f, "tp_price"),
       str(f, "partial_plan"),
-      num(f, "risk_pct"),
+      Math.round(riskPct * 100) / 100,
       filled ? "open" : "planned",
       str(f, "rule_break_reason"),
       num(f, "emotion_before"),
       f.getAll("emotion_tags").map(String).join(",") || null,
       str(f, "chart_before"),
       str(f, "thesis"),
-      filled ? now() : null,
+      filled ? when : null,
+      lots,
+      pipValue,
+      riskUsd,
     ],
   );
   done(row.id);
@@ -105,7 +123,7 @@ export async function addStopEvent(f: FormData) {
   if (price == null) throw new Error("Stop price required");
   await q(
     "INSERT INTO stop_events (trade_id, at, price, kind, structure_based, note) VALUES ($1,$2,$3,$4,$5,$6)",
-    [id, isoFrom(f, "at"), price, kind, bool(f, "structure_based"), str(f, "note")],
+    [id, await isoFrom(f, "at"), price, kind, bool(f, "structure_based"), str(f, "note")],
   );
   done(id);
 }
@@ -122,7 +140,7 @@ export async function addExit(f: FormData) {
   fraction = Math.min(fraction, remaining);
   if (price == null || fraction <= 0) throw new Error("Exit price required");
 
-  const at = isoFrom(f, "at");
+  const at = await isoFrom(f, "at");
   const reason = str(f, "reason") === "emotional" ? "emotional" : "planned";
   await q("INSERT INTO exits (trade_id, at, price, fraction, kind, reason, note) VALUES ($1,$2,$3,$4,$5,$6,$7)", [
     id,
@@ -169,6 +187,22 @@ export async function deleteRow(f: FormData) {
   done(id);
 }
 
+export async function addNote(f: FormData) {
+  await requireAuth();
+  const id = num(f, "trade_id")!;
+  const text = str(f, "text");
+  if (!text) return;
+  await q("INSERT INTO trade_notes (trade_id, at, text) VALUES ($1,$2,$3)", [id, now(), text.slice(0, 2000)]);
+  done(id);
+}
+
+export async function deleteNote(f: FormData) {
+  await requireAuth();
+  const id = num(f, "trade_id")!;
+  await q("DELETE FROM trade_notes WHERE id = $1 AND trade_id = $2", [num(f, "note_id"), id]);
+  done(id);
+}
+
 export async function deleteTrade(f: FormData) {
   await requireAuth();
   await q("DELETE FROM trades WHERE id = $1", [num(f, "id")]);
@@ -186,4 +220,16 @@ export async function updateSettings(f: FormData) {
   });
   revalidatePath("/", "layout");
   redirect("/settings?saved=1");
+}
+
+export async function saveWeeklyReview(f: FormData) {
+  await requireAuth();
+  const week = str(f, "week");
+  if (!week || !/^\d{4}-\d{2}-\d{2}$/.test(week)) throw new Error("Bad week");
+  await q(
+    "INSERT INTO weekly_reviews (week, text, updated_at) VALUES ($1,$2,$3) ON CONFLICT (week) DO UPDATE SET text = EXCLUDED.text, updated_at = EXCLUDED.updated_at",
+    [week, (str(f, "text") ?? "").slice(0, 10000), now()],
+  );
+  revalidatePath("/review");
+  redirect(`/review?w=${week}&saved=1`);
 }

@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getStats, todayGuard } from "@/lib/queries";
-import { fmtPct, fmtR } from "@/lib/calc";
+import { getAccount, getStats, todayGuard } from "@/lib/queries";
+import { fmtPct, fmtR, fmtUsd } from "@/lib/calc";
 import { Compare, EquityCurve, GuardBanner, RText, Stat } from "@/components/ui";
 
 export default function Page() {
@@ -24,7 +24,7 @@ const EXIT_LABEL: Record<string, string> = {
 
 async function Dashboard() {
   await connection();
-  const [s, guard] = await Promise.all([getStats(), todayGuard()]);
+  const [s, guard, acct] = await Promise.all([getStats(), todayGuard(), getAccount()]);
   const o = s.overall;
   const lastWeek = s.weeks[0]?.[1];
 
@@ -45,7 +45,18 @@ async function Dashboard() {
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Expectancy" value={<RText r={o.n ? o.totalR / o.n : null} />} hint={`${o.n} closed trades`} />
-        <Stat label="Total" value={<RText r={o.totalR} />} hint={`win rate ${o.n ? fmtPct(o.wins / o.n) : "–"}`} />
+        <Stat
+          label="Account"
+          value={fmtUsd(acct.balance)}
+          hint={
+            <>
+              <RText r={o.totalR} /> · {`${acct.pnl >= 0 ? "+" : ""}${fmtUsd(acct.pnl)}`} from {fmtUsd(acct.start)} · win{" "}
+              {o.n ? fmtPct(o.wins / o.n) : "–"}
+              {acct.untracked > 0 && ` · ${acct.untracked} trade(s) without lot size not counted`}
+            </>
+          }
+          tone={acct.pnl > 0 ? "good" : acct.pnl < 0 ? "bad" : undefined}
+        />
         <Stat
           label="Discipline this week"
           value={lastWeek ? fmtPct(lastWeek.onPlan / lastWeek.n) : "–"}

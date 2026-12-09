@@ -34,7 +34,12 @@ export type Trade = {
   mfe_price: number | null;
   price_hit_tp_after: number | null;
   lesson: string | null;
+  lots: number | null;
+  pip_value: number | null; // USD per pip for 1.00 lot
+  risk_usd: number | null; // loss if the initial stop is hit
 };
+
+export type Note = { id: number; trade_id: number; at: string; text: string };
 
 export type StopEvent = {
   id: number;
@@ -165,4 +170,63 @@ export function fmtPrice(pair: string, v: number | null | undefined) {
   const p = pair.toUpperCase();
   const d = p.includes("XAU") || p.includes("GOLD") ? 2 : p.includes("JPY") ? 3 : 5;
   return v.toFixed(d);
+}
+
+/** Dollar result of a closed trade: R × money at risk. */
+export function pnlUsd(t: Pick<Trade, "risk_usd">, r: number) {
+  return t.risk_usd == null ? null : r * t.risk_usd;
+}
+
+export const fmtUsd = (n: number | null | undefined) =>
+  n == null || !Number.isFinite(n) ? "–" : `${n < 0 ? "−" : ""}$${Math.abs(n).toFixed(2)}`;
+
+/** Default USD pip value for 1.00 lot when the quote currency is USD (EURUSD, GBPUSD, AUDUSD…). */
+export function defaultPipValue(pair: string) {
+  const p = pair.toUpperCase().replace(/[^A-Z]/g, "");
+  if (p.length === 6 && p.endsWith("USD")) return 10;
+  return null;
+}
+
+export const MIN_LOT = 0.01;
+export const LOT_STEP = 0.01;
+
+/** Risk maths for a planned position. */
+export function positionRisk(opts: {
+  slPips: number | null;
+  pipValue: number | null;
+  lots: number | null;
+  balance: number;
+  targetRiskPct: number;
+}) {
+  const { slPips, pipValue, lots, balance, targetRiskPct } = opts;
+  if (!slPips || !pipValue || slPips <= 0 || pipValue <= 0) return null;
+  const perLot = slPips * pipValue; // $ lost at SL with 1.00 lot
+  const riskUsd = lots ? perLot * lots : null;
+  const riskPct = riskUsd != null && balance > 0 ? (riskUsd / balance) * 100 : null;
+  const idealLots = (balance * targetRiskPct) / 100 / perLot;
+  const suggestedLots = Math.floor(idealLots / LOT_STEP + 1e-9) * LOT_STEP;
+  const minLotRiskPct = balance > 0 ? ((perLot * MIN_LOT) / balance) * 100 : null;
+  return { riskUsd, riskPct, suggestedLots, minLotRiskPct, tooSmall: suggestedLots < MIN_LOT };
+}
+
+/** Convert a datetime-local value ("2026-12-09T14:30") in the user's timezone to an ISO string. */
+export function localInputToIso(local: string, tz: string) {
+  const guess = new Date(local.length === 16 ? `${local}:00Z` : `${local}Z`);
+  if (Number.isNaN(guess.getTime())) return null;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(guess)
+      .map((p) => [p.type, p.value]),
+  );
+  const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return new Date(guess.getTime() - (wall - guess.getTime())).toISOString();
 }
