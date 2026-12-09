@@ -22,7 +22,8 @@ export function TradeForm({
     pair: "",
     direction: "sell" as "buy" | "sell",
     htf_trend_ok: false,
-    impulse_ok: false,
+    trend_tf: "4H",
+    impulse_type: "",
     corrective_ok: false,
     zone_low: "",
     zone_high: "",
@@ -48,7 +49,8 @@ export function TradeForm({
       ({
         ...v,
         htf_trend_ok: +v.htf_trend_ok,
-        impulse_ok: +v.impulse_ok,
+        impulse_ok: v.impulse_type ? 1 : 0,
+        impulse_type: v.impulse_type || null,
         corrective_ok: +v.corrective_ok,
         sr_confluence: +v.sr_confluence,
         retest_ok: +v.retest_ok,
@@ -109,13 +111,29 @@ export function TradeForm({
 
         {/* 2. Steps 1-3 */}
         <fieldset className="card space-y-2">
-          <legend className="px-1 text-sm font-semibold">Steps 1–3 · Structure (1H / 4H)</legend>
-          <Check name="htf_trend_ok" checked={v.htf_trend_ok} onChange={set("htf_trend_ok")}>
-            1H/4H structure agrees: {v.direction === "buy" ? "higher highs + higher lows" : "lower lows + lower highs"}
-          </Check>
-          <Check name="impulse_ok" checked={v.impulse_ok} onChange={set("impulse_ok")}>
-            Impulsive move broke the most recent {v.direction === "buy" ? "lower high" : "higher low"}
-          </Check>
+          <legend className="px-1 text-sm font-semibold">Steps 1–3 · Structure</legend>
+          <div className="grid grid-cols-[auto_1fr] items-center gap-3">
+            <select name="trend_tf" className="input w-24" value={v.trend_tf} onChange={set("trend_tf")} aria-label="Trend timeframe">
+              <option>4H</option>
+              <option>1H</option>
+              <option>15m</option>
+            </select>
+            <Check name="htf_trend_ok" checked={v.htf_trend_ok} onChange={set("htf_trend_ok")}>
+              Trend on {v.trend_tf} agrees: {v.direction === "buy" ? "higher highs + higher lows" : "lower lows + lower highs"}
+            </Check>
+          </div>
+          <div>
+            <label className="label" htmlFor="impulse_type">Impulse</label>
+            <select id="impulse_type" name="impulse_type" className="input" value={v.impulse_type} onChange={set("impulse_type")}>
+              <option value="">No clear impulse yet</option>
+              <option value="continuation">
+                Continuation: made a new {v.direction === "buy" ? "higher high" : "lower low"} with the trend
+              </option>
+              <option value="reversal">
+                Reversal: broke the last {v.direction === "buy" ? "lower high" : "higher low"}, trend flipped
+              </option>
+            </select>
+          </div>
           <Check name="corrective_ok" checked={v.corrective_ok} onChange={set("corrective_ok")}>
             Pullback is corrective (slow, overlapping), not impulsive
           </Check>

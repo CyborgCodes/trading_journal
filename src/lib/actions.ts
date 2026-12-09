@@ -50,6 +50,8 @@ export async function createTrade(f: FormData) {
   if (direction !== "buy" && direction !== "sell") throw new Error("Direction must be buy or sell");
 
   const filled = str(f, "status") === "open";
+  const it = str(f, "impulse_type");
+  const impulseType = it === "continuation" || it === "reversal" ? it : null;
   const when = await isoFrom(f, "opened_at");
 
   // Money at risk: MT5's "loss at SL" if given, else SL pips × pip value × lots.
@@ -66,15 +68,15 @@ export async function createTrade(f: FormData) {
       zone_low, zone_high, fib_level, sr_confluence, retest_ok, entry_tf, order_type,
       entry_price, sl_initial, tp_price, partial_plan, risk_pct, status,
       rule_break_reason, emotion_before, emotion_tags, chart_before, thesis, opened_at,
-      lots, pip_value, risk_usd
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+      lots, pip_value, risk_usd, trend_tf, impulse_type
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
     RETURNING id`,
     [
       when,
       pair,
       direction,
       bool(f, "htf_trend_ok"),
-      bool(f, "impulse_ok"),
+      impulseType ? 1 : 0,
       bool(f, "corrective_ok"),
       num(f, "zone_low"),
       num(f, "zone_high"),
@@ -98,6 +100,8 @@ export async function createTrade(f: FormData) {
       lots,
       pipValue,
       riskUsd,
+      ["4H", "1H", "15m"].includes(str(f, "trend_tf") ?? "") ? str(f, "trend_tf") : null,
+      impulseType,
     ],
   );
   done(row.id);

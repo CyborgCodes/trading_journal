@@ -263,7 +263,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             <p className="text-white/60">
               Feeling {t.emotion_before ?? "?"}/5 {t.emotion_tags && `· ${t.emotion_tags}`}
             </p>
-            <p className="text-white/60">Entry TF {t.entry_tf} · {t.order_type} order</p>
+            <p className="text-white/60">Trend {t.trend_tf ?? "–"} · {t.impulse_type ?? "impulse –"} · entry {t.entry_tf} · {t.order_type === "market" ? "manual" : "limit"} entry</p>
             {t.chart_before && <a className="block underline" href={t.chart_before} target="_blank" rel="noreferrer">Chart before ↗</a>}
             {t.chart_after && <a className="block underline" href={t.chart_after} target="_blank" rel="noreferrer">Chart after ↗</a>}
             {t.lesson && <p className="rounded bg-white/5 p-2">💡 {t.lesson}</p>}

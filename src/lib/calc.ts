@@ -9,6 +9,8 @@ export type Trade = {
   direction: Direction;
   htf_trend_ok: number;
   impulse_ok: number;
+  trend_tf: string | null; // "4H" | "1H" | "15m"
+  impulse_type: "continuation" | "reversal" | null;
   corrective_ok: number;
   zone_low: number | null;
   zone_high: number | null;
@@ -113,8 +115,12 @@ export type ChecklistItem = { key: string; label: string; ok: boolean };
 export function checklist(t: Trade): ChecklistItem[] {
   const zs = zoneStatus(t);
   return [
-    { key: "htf", label: "1H/4H trend agrees", ok: !!t.htf_trend_ok },
-    { key: "impulse", label: "Impulsive break of structure", ok: !!t.impulse_ok },
+    { key: "htf", label: `Trend agrees (${t.trend_tf ?? "1H/4H"})`, ok: !!t.htf_trend_ok },
+    {
+      key: "impulse",
+      label: t.impulse_type ? `Impulse: ${t.impulse_type}` : "Impulsive move confirmed",
+      ok: !!t.impulse_ok,
+    },
     { key: "corrective", label: "Corrective pullback", ok: !!t.corrective_ok },
     {
       key: "zone",

@@ -163,7 +163,7 @@ async function Dashboard() {
         />
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
+      <section className="grid gap-3 md:grid-cols-3">
         <div className="card">
           <div className="label">Results by fib entry level</div>
           {Object.entries(s.byFib).map(([k, b]) => (
@@ -175,6 +175,18 @@ async function Dashboard() {
             </div>
           ))}
           {!Object.keys(s.byFib).length && <p className="text-sm text-white/40">No data yet.</p>}
+        </div>
+        <div className="card">
+          <div className="label">Results by trend timeframe & impulse type</div>
+          {[...Object.entries(s.byTrendTf).map(([k, b]) => [`Trend ${k}`, b] as const), ...Object.entries(s.byImpulse).map(([k, b]) => [k === "not set" ? "Impulse not set" : `${k[0].toUpperCase()}${k.slice(1)} impulse`, b] as const)].map(([k, b]) => (
+            <div key={k} className="flex justify-between py-1 text-sm">
+              <span>{k}</span>
+              <span className="flex gap-4 tabular-nums text-white/60">
+                {b.n} trades · <RText r={b.totalR / b.n} /> avg
+              </span>
+            </div>
+          ))}
+          {!Object.keys(s.byTrendTf).length && <p className="text-sm text-white/40">No data yet.</p>}
         </div>
         <div className="card">
           <div className="label">Weekly discipline</div>

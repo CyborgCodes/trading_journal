@@ -82,6 +82,9 @@ const SCHEMA = [
     text TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS trade_notes_trade_idx ON trade_notes(trade_id)`,
+  // v4: which timeframe confirmed the trend, and continuation vs reversal impulse
+  `ALTER TABLE trades ADD COLUMN IF NOT EXISTS trend_tf TEXT`,
+  `ALTER TABLE trades ADD COLUMN IF NOT EXISTS impulse_type TEXT`,
   `CREATE TABLE IF NOT EXISTS weekly_reviews (week TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 ];
 

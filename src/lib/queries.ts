@@ -135,6 +135,8 @@ export async function getStats() {
   const byFib: Record<string, Bucket> = {};
   const withPartial = bucket();
   const noPartial = bucket();
+  const byTrendTf: Record<string, Bucket> = {};
+  const byImpulse: Record<string, Bucket> = {};
   const plannedExit = bucket();
   const emotionalExit = bucket();
   let leftOnTable = 0; // R the market offered but emotional exits gave up
@@ -157,6 +159,8 @@ export async function getStats() {
     const et = exitType(t.exits) ?? "manual";
     add((byExit[et] ??= bucket()), t.r);
     add((byFib[t.fib_level || "none"] ??= bucket()), t.r);
+    add((byTrendTf[t.trend_tf || "not set"] ??= bucket()), t.r);
+    add((byImpulse[t.impulse_type || "not set"] ??= bucket()), t.r);
     add(t.exits.some((e) => e.kind === "partial") ? withPartial : noPartial, t.r);
 
     const emotional = hasEmotionalExit(t.exits);
@@ -201,6 +205,8 @@ export async function getStats() {
     early,
     byExit,
     byFib,
+    byTrendTf,
+    byImpulse,
     withPartial,
     noPartial,
     plannedExit,
