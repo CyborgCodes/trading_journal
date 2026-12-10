@@ -3,9 +3,16 @@
 import { useMemo, useState } from "react";
 import { createTrade } from "@/lib/actions";
 import { SubmitButton } from "@/components/SubmitButton";
-import { checklist, defaultPipValue, fmtR, fmtUsd, MIN_LOT, pips, plannedRR, positionRisk, type Trade, zoneStatus } from "@/lib/calc";
+import { checklist, defaultPipValue, fmtUsd, MIN_LOT, pips, plannedRR, positionRisk, type Trade, zoneStatus } from "@/lib/calc";
 
 const EMOTIONS = ["FOMO", "revenge", "bored", "impatient", "confident", "calm", "tired"];
+const FEELINGS = [
+  { v: 1, icon: "😌", label: "Calm" },
+  { v: 2, icon: "🙂", label: "OK" },
+  { v: 3, icon: "😐", label: "Unsure" },
+  { v: 4, icon: "😬", label: "Anxious" },
+  { v: 5, icon: "🔥", label: "FOMO" },
+];
 
 export function TradeForm({
   targetRiskPct,
@@ -20,7 +27,7 @@ export function TradeForm({
 }) {
   const [v, setV] = useState({
     pair: "",
-    direction: "sell" as "buy" | "sell",
+    direction: "buy" as "buy" | "sell",
     htf_trend_ok: false,
     trend_tf: "4H",
     impulse_type: "",
@@ -32,16 +39,19 @@ export function TradeForm({
     retest_ok: false,
     entry_tf: "5m",
     order_type: "limit" as "limit" | "market",
+    status: "planned",
     entry_price: "",
     sl_initial: "",
     tp_price: "",
     lots: "",
     pip_value: "",
     risk_usd: "",
+    emotion_before: "2",
   });
   const [override, setOverride] = useState(false);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setV((s) => ({ ...s, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
+  const pick = (k: keyof typeof v, value: string) => setV((s) => ({ ...s, [k]: value }));
 
   const n = (s: string) => (s.trim() === "" ? null : Number(s));
   const t = useMemo(
@@ -64,335 +74,242 @@ export function TradeForm({
   );
 
   const ready = Number.isFinite(t.entry_price) && Number.isFinite(t.sl_initial) && t.entry_price !== t.sl_initial;
-  const items = checklist(t);
-  const failed = items.filter((i) => !i.ok);
+  const failed = checklist(t).filter((i) => !i.ok);
   const zone = ready ? zoneStatus(t) : "no-zone";
   const rr = ready ? plannedRR(t) : null;
   const slPips = ready && v.pair ? pips(v.pair, Math.abs(t.entry_price - t.sl_initial)) : null;
-  // Pip value: what you typed, else what you used last time on this pair, else $10 for xxxUSD pairs.
   const pairKey = v.pair.trim().toUpperCase();
   const pipValueUsed = n(v.pip_value) ?? pipValues[pairKey] ?? defaultPipValue(pairKey);
-  const risk = positionRisk({
-    slPips,
-    pipValue: pipValueUsed,
-    lots: n(v.lots),
-    balance,
-    targetRiskPct,
-  });
-  const mt5Risk = n(v.risk_usd);
-  const riskUsd = mt5Risk ?? risk?.riskUsd ?? null;
+  const risk = positionRisk({ slPips, pipValue: pipValueUsed, lots: n(v.lots), balance, targetRiskPct });
+  const riskUsd = n(v.risk_usd) ?? risk?.riskUsd ?? null;
   const riskPct = riskUsd != null && balance > 0 ? (riskUsd / balance) * 100 : null;
   const overRisk = riskPct != null && riskPct > targetRiskPct + 0.05;
-
   const slWrongSide = ready && (v.direction === "buy" ? t.sl_initial > t.entry_price : t.sl_initial < t.entry_price);
+  const buy = v.direction === "buy";
 
   return (
-    <form action={createTrade} className="grid gap-4 md:grid-cols-[1fr_320px]">
-      <div className="space-y-4">
-        {/* 1. Market */}
-        <fieldset className="card grid grid-cols-2 gap-3 md:grid-cols-4">
-          <legend className="px-1 text-sm font-semibold">Market</legend>
-          <div className="col-span-2">
-            <label className="label">Pair</label>
-            <input name="pair" required className="input uppercase" placeholder="EURUSD, XAUUSD…" value={v.pair} onChange={set("pair")} />
-          </div>
-          <div className="col-span-2">
-            <label className="label">Direction</label>
-            <div className="flex gap-2">
-              {(["buy", "sell"] as const).map((d) => (
-                <label key={d} className={`btn flex-1 cursor-pointer border ${v.direction === d ? (d === "buy" ? "border-good/40 bg-good/10" : "border-bad/40 bg-bad/10") : "border-line"}`}>
-                  <input type="radio" name="direction" value={d} className="sr-only" checked={v.direction === d} onChange={set("direction")} />
-                  {d.toUpperCase()}
-                </label>
-              ))}
-            </div>
-          </div>
-        </fieldset>
+    <form action={createTrade} className="space-y-8">
+      {/* Pair + direction */}
+      <div className="flex gap-2">
+        <input name="pair" required aria-label="Pair" className="input flex-1 text-lg font-medium uppercase placeholder:normal-case placeholder:font-normal" placeholder="Pair, e.g. EURJPY" value={v.pair} onChange={set("pair")} />
+        <Segmented name="direction" value={v.direction} onChange={(x) => pick("direction", x)} options={[["buy", "Buy"], ["sell", "Sell"]]} tone />
+      </div>
 
-        {/* 2. Steps 1-3 */}
-        <fieldset className="card space-y-2">
-          <legend className="px-1 text-sm font-semibold">Steps 1–3 · Structure</legend>
-          <div className="grid grid-cols-[auto_1fr] items-center gap-3">
-            <select name="trend_tf" className="input w-24" value={v.trend_tf} onChange={set("trend_tf")} aria-label="Trend timeframe">
-              <option>4H</option>
-              <option>1H</option>
-              <option>15m</option>
-            </select>
-            <Check name="htf_trend_ok" checked={v.htf_trend_ok} onChange={set("htf_trend_ok")}>
-              Trend on {v.trend_tf} agrees: {v.direction === "buy" ? "higher highs + higher lows" : "lower lows + lower highs"}
-            </Check>
-          </div>
-          <div>
-            <label className="label" htmlFor="impulse_type">Impulse</label>
-            <select id="impulse_type" name="impulse_type" className="input" value={v.impulse_type} onChange={set("impulse_type")}>
-              <option value="">No clear impulse yet</option>
-              <option value="continuation">
-                Continuation: made a new {v.direction === "buy" ? "higher high" : "lower low"} with the trend
-              </option>
-              <option value="reversal">
-                Reversal: broke the last {v.direction === "buy" ? "lower high" : "higher low"}, trend flipped
-              </option>
-            </select>
-          </div>
-          <Check name="corrective_ok" checked={v.corrective_ok} onChange={set("corrective_ok")}>
-            Pullback is corrective (slow, overlapping), not impulsive
-          </Check>
-        </fieldset>
+      {/* Checklist: the 8 steps, one line each */}
+      <Section title="Checklist" hint={failed.length ? `${failed.length} left` : "All set ✓"}>
+        <ul className="space-y-2.5">
+          <Todo name="htf_trend_ok" checked={v.htf_trend_ok} onChange={set("htf_trend_ok")}>
+            Trend agrees on
+            <Inline name="trend_tf" value={v.trend_tf} onChange={set("trend_tf")} options={["4H", "1H", "15m"]} />
+          </Todo>
+          <li className="flex flex-wrap items-center gap-2 text-[15px]">
+            <span className={`flex h-[18px] w-[18px] items-center justify-center rounded border text-[11px] ${v.impulse_type ? "border-accent bg-accent text-white" : "border-ink-muted/60"}`} aria-hidden>
+              {v.impulse_type && "✓"}
+            </span>
+            Impulse
+            <Segmented name="impulse_type" value={v.impulse_type} onChange={(x) => pick("impulse_type", x)} options={[["", "None"], ["continuation", "With trend"], ["reversal", "Reversal"]]} small />
+          </li>
+          <Todo name="corrective_ok" checked={v.corrective_ok} onChange={set("corrective_ok")}>
+            Pullback is slow and choppy
+          </Todo>
+          <Todo name="sr_confluence" checked={v.sr_confluence} onChange={set("sr_confluence")}>
+            Zone = S/R +
+            <Inline name="fib_level" value={v.fib_level} onChange={set("fib_level")} options={[["50", "50%"], ["61.8", "61.8%"], ["78.6", "78.6%"], ["none", "no fib"]]} />
+          </Todo>
+          <Todo name="retest_ok" checked={v.retest_ok} onChange={set("retest_ok")}>
+            Price is in the zone, retest on
+            <Inline name="entry_tf" value={v.entry_tf} onChange={set("entry_tf")} options={["5m", "15m"]} />
+          </Todo>
+        </ul>
+      </Section>
 
-        {/* 3. Step 4 */}
-        <fieldset className="card grid grid-cols-2 gap-3 md:grid-cols-4">
-          <legend className="px-1 text-sm font-semibold">Step 4 · Entry zone</legend>
-          <div>
-            <label className="label">Zone low</label>
-            <input name="zone_low" inputMode="decimal" className="input" value={v.zone_low} onChange={set("zone_low")} />
-          </div>
-          <div>
-            <label className="label">Zone high</label>
-            <input name="zone_high" inputMode="decimal" className="input" value={v.zone_high} onChange={set("zone_high")} />
-          </div>
-          <div>
-            <label className="label">Fib level</label>
-            <select name="fib_level" className="input" value={v.fib_level} onChange={set("fib_level")}>
-              <option value="50">50%</option>
-              <option value="61.8">61.8% (golden)</option>
-              <option value="78.6">78.6%</option>
-              <option value="none">None</option>
-            </select>
-          </div>
-          <div className="flex items-end">
-            <Check name="sr_confluence" checked={v.sr_confluence} onChange={set("sr_confluence")}>
-              Lines up with S/R
-            </Check>
-          </div>
-          <div className="col-span-2 flex items-end md:col-span-3">
-            <Check name="retest_ok" checked={v.retest_ok} onChange={set("retest_ok")}>
-              Price is IN the zone and I saw the retest on the lower timeframe
-            </Check>
-          </div>
-          <div>
-            <label className="label">Entry TF</label>
-            <select name="entry_tf" className="input" value={v.entry_tf} onChange={set("entry_tf")}>
-              <option>5m</option>
-              <option>15m</option>
-            </select>
-          </div>
-        </fieldset>
-
-        {/* 4. Steps 5-7 */}
-        <fieldset className="card grid grid-cols-2 gap-3 md:grid-cols-4">
-          <legend className="px-1 text-sm font-semibold">Steps 5–7 · Levels & entry</legend>
-          <div>
-            <label className="label">Entry</label>
-            <input name="entry_price" required inputMode="decimal" className="input" value={v.entry_price} onChange={set("entry_price")} />
-          </div>
-          <div>
-            <label className="label">Stop loss</label>
-            <input name="sl_initial" required inputMode="decimal" className="input" value={v.sl_initial} onChange={set("sl_initial")} />
-          </div>
-          <div>
-            <label className="label">Take profit</label>
-            <input name="tp_price" inputMode="decimal" className="input" placeholder="impulse length" value={v.tp_price} onChange={set("tp_price")} />
-          </div>
-          <div>
-            <label className="label">Opened at</label>
-            <input name="opened_at" type="datetime-local" className="input" aria-describedby="opened-hint" />
-            <p id="opened-hint" className="mt-1 text-[11px] text-ink-muted">Empty = now</p>
-          </div>
-          <div className="col-span-2">
-            <label className="label">Order type</label>
-            <select name="order_type" className="input" value={v.order_type} onChange={set("order_type")}>
-              <option value="limit">Limit order at zone</option>
-              <option value="market">Manual entry (market)</option>
-            </select>
-          </div>
-          <div className="col-span-2">
-            <label className="label">Partial plan (optional)</label>
-            <input name="partial_plan" className="input" placeholder="e.g. 50% at 1R / previous low" />
-          </div>
-          <div className="col-span-2 md:col-span-4">
-            <label className="label">Status</label>
-            <select name="status" className="input" defaultValue="planned">
-              <option value="planned">Limit order placed, waiting for fill</option>
-              <option value="open">Already filled, trade is live</option>
-            </select>
-          </div>
-        </fieldset>
-
-        {/* Position size: the money side of the trade */}
-        <fieldset className="card space-y-3">
-          <legend className="px-1 text-sm font-semibold">Position size</legend>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-            <div>
-              <label className="label">Lots</label>
-              <input name="lots" inputMode="decimal" className="input" placeholder="0.01" value={v.lots} onChange={set("lots")} />
-            </div>
-            <div>
-              <label className="label">Pip value / 1 lot ($)</label>
-              <input
-                name={v.pip_value ? "pip_value" : undefined}
-                inputMode="decimal"
-                className="input"
-                placeholder={pipValueUsed != null ? String(pipValueUsed) : "e.g. 6.2"}
-                value={v.pip_value}
-                onChange={set("pip_value")}
-              />
-              {/* Persist the value actually used, even when it came from memory/defaults */}
-              {!v.pip_value && pipValueUsed != null && <input type="hidden" name="pip_value" value={pipValueUsed} />}
-            </div>
-            <div className="col-span-2 md:col-span-1">
-              <label className="label">Loss at SL in MT5 ($, optional)</label>
-              <input name="risk_usd" inputMode="decimal" className="input" placeholder="overrides the maths" value={v.risk_usd} onChange={set("risk_usd")} />
-            </div>
-          </div>
-          <p className="text-xs text-ink-muted">
-            Pip value per 1.00 lot: xxxUSD pairs ≈ $10. For others, take $/pip from MT5 ÷ lots
-            (your EURJPY: $0.31 ÷ 0.05 ≈ $6.2). It&apos;s remembered per pair.
-          </p>
-
-          {riskUsd != null && riskPct != null ? (
-            <div className={`rounded-lg p-3 text-sm ${overRisk ? "bg-bad/10 text-bad" : "bg-good/10 text-good"}`}>
-              <div className="font-semibold">
-                Risking {fmtUsd(riskUsd)} = {riskPct.toFixed(1)}% of {fmtUsd(balance)}
-                {overRisk && ` · above your ${targetRiskPct}% rule`}
-              </div>
-              {overRisk && riskPct >= 5 && (
-                <div className="mt-1 text-xs">5 losses in a row at this size ≈ −{(100 - 100 * Math.pow(1 - riskPct / 100, 5)).toFixed(0)}% of the account.</div>
-              )}
-            </div>
-          ) : (
-            <p className="text-xs text-ink-muted">Enter entry, stop and lots to see what this trade risks.</p>
-          )}
-          {risk && (
-            <p className="text-xs text-ink-soft">
-              {risk.tooSmall
-                ? `For ${targetRiskPct}% you'd need under ${MIN_LOT} lots. The minimum (${MIN_LOT}) risks ${risk.minLotRiskPct?.toFixed(1)}%. A tighter stop or a bigger account fixes that.`
-                : `For ${targetRiskPct}% risk: ${risk.suggestedLots.toFixed(2)} lots.`}
-            </p>
-          )}
-        </fieldset>
-
-        {/* Mobile: show R:R and the FOMO warning right under the prices */}
-        <div className="space-y-2 md:hidden">
-          {rr != null && (
-            <div className="card flex items-baseline justify-between py-3">
-              <span className="label mb-0">Planned R:R</span>
-              <span className={`text-xl font-semibold tabular-nums ${rr >= 2 ? "text-good" : "text-warn"}`}>
-                {rr.toFixed(1)} : 1 {slPips != null && <span className="text-xs font-normal text-ink-muted">· SL {slPips.toFixed(1)} pips</span>}
-              </span>
-            </div>
-          )}
-          {zone === "early" && (
-            <div className="card border-bad/40 bg-bad/10 text-sm">
-              <span className="font-semibold text-bad">⚠ FOMO check: </span>
-              entry is {v.direction === "buy" ? "above" : "below"} your zone. Set a limit at the zone and walk away.
-            </div>
-          )}
+      {/* Prices */}
+      <Section title="Prices">
+        <div className="grid grid-cols-3 gap-2">
+          <Num name="entry_price" label="Entry" value={v.entry_price} onChange={set("entry_price")} required />
+          <Num name="sl_initial" label="Stop loss" value={v.sl_initial} onChange={set("sl_initial")} required />
+          <Num name="tp_price" label="Take profit" value={v.tp_price} onChange={set("tp_price")} />
+          <Num name="zone_low" label="Zone low" value={v.zone_low} onChange={set("zone_low")} />
+          <Num name="zone_high" label="Zone high" value={v.zone_high} onChange={set("zone_high")} />
+          <Num name="lots" label="Lots" value={v.lots} onChange={set("lots")} placeholder="0.01" />
         </div>
+        {slWrongSide && <p className="mt-2 text-sm text-bad">Stop is on the wrong side for a {v.direction}.</p>}
+        {zone === "early" && (
+          <p className="mt-3 rounded-md bg-bad/10 p-3 text-sm text-bad">
+            ⚠️ <b>FOMO check:</b> your entry is {buy ? "above" : "below"} the zone. Set a limit at the zone instead.
+          </p>
+        )}
+        {risk?.tooSmall && (
+          <p className="mt-2 text-xs text-ink-muted">
+            Even {MIN_LOT} lots risks {risk.minLotRiskPct?.toFixed(1)}% here. A tighter stop lowers that.
+          </p>
+        )}
+        {risk && !risk.tooSmall && overRisk && (
+          <p className="mt-2 text-xs text-ink-muted">For {targetRiskPct}% risk: {risk.suggestedLots.toFixed(2)} lots.</p>
+        )}
+      </Section>
 
-        {/* 5. Mind */}
-        <fieldset className="card space-y-3">
-          <legend className="px-1 text-sm font-semibold">Mindset</legend>
-          <div>
-            <label className="label">How do you feel? (1 calm … 5 urgent / FOMO)</label>
-            <input type="range" name="emotion_before" min={1} max={5} defaultValue={2} className="w-full accent-good" />
+      {/* Order */}
+      <Section title="Order">
+        <div className="flex flex-wrap gap-2">
+          <Segmented name="order_type" value={v.order_type} onChange={(x) => pick("order_type", x)} options={[["limit", "Limit order"], ["market", "Entered manually"]]} />
+          <Segmented name="status" value={v.status} onChange={(x) => pick("status", x)} options={[["planned", "Waiting"], ["open", "Live now"]]} />
+        </div>
+      </Section>
+
+      {/* Thinking */}
+      <Section title="What are you thinking?">
+        <div className="mb-3 flex gap-1.5" role="radiogroup" aria-label="How do you feel?">
+          {FEELINGS.map((f) => (
+            <label key={f.v} className={`flex flex-1 cursor-pointer flex-col items-center rounded-md border py-1.5 text-xs ${v.emotion_before === String(f.v) ? "border-accent bg-accent/10 text-ink" : "border-line text-ink-muted"}`}>
+              <input type="radio" name="emotion_before" value={f.v} className="sr-only" checked={v.emotion_before === String(f.v)} onChange={set("emotion_before")} />
+              <span className="text-xl">{f.icon}</span>
+              {f.label}
+            </label>
+          ))}
+        </div>
+        <textarea name="thesis" rows={4} className="input" placeholder={"Why this trade? What's in the way? What proves me wrong?"} />
+        {ready && failed.length > 0 && (
+          <div className="mt-3">
+            <label className="label text-warn" htmlFor="rule_break_reason">Not every box is ticked. Why take it anyway?</label>
+            <textarea id="rule_break_reason" name="rule_break_reason" required rows={2} className="input" />
           </div>
-          <div className="flex flex-wrap gap-2">
+        )}
+      </Section>
+
+      <Section title="More (optional)" collapsible>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 flex flex-wrap gap-1.5">
             {EMOTIONS.map((e) => (
-              <label key={e} className="chip cursor-pointer border border-line has-[:checked]:border-warn has-[:checked]:bg-warn/10">
+              <label key={e} className="chip cursor-pointer border border-line px-2 py-1 text-ink-soft has-[:checked]:border-warn has-[:checked]:bg-warn/15 has-[:checked]:text-ink">
                 <input type="checkbox" name="emotion_tags" value={e} className="sr-only" />
                 {e}
               </label>
             ))}
           </div>
-          <div>
-            <label className="label">Thought process</label>
-            <textarea
-              name="thesis"
-              rows={4}
-              className="input ruled"
-              placeholder={"Why this trade? (4H bullish, impulse broke LH, 61.8 + support)\nTarget and what's in the way? (TP 175.901, resistance 175.466 → partial there)\nWhat would prove me wrong?"}
-            />
+          <div className="col-span-2">
+            <label className="label">Partial profit plan</label>
+            <input name="partial_plan" className="input" placeholder="e.g. 50% at resistance" />
           </div>
-          <div>
-            <label className="label">TradingView snapshot link (before)</label>
+          <div className="col-span-2">
+            <label className="label">TradingView link</label>
             <input name="chart_before" type="url" className="input" placeholder="https://www.tradingview.com/x/…" />
           </div>
-        </fieldset>
-      </div>
-
-      {/* Sidebar: live checklist */}
-      <aside className="space-y-3 md:sticky md:top-20 md:self-start">
-        <div className="card">
-          <div className="label">Planned R:R</div>
-          <div className={`text-3xl font-semibold tabular-nums ${rr != null && rr >= 2 ? "text-good" : rr != null ? "text-warn" : ""}`}>
-            {rr == null ? "–" : fmtR(rr, 1).replace("R", "")}
-            <span className="text-base text-ink-muted"> : 1</span>
+          <div>
+            <label className="label">Opened at (empty = now)</label>
+            <input name="opened_at" type="datetime-local" className="input" />
           </div>
-          {slPips != null && <div className="text-xs text-ink-muted">SL {slPips.toFixed(1)} pips</div>}
-          {riskUsd != null && riskPct != null && (
-            <div className={`text-xs ${overRisk ? "text-bad" : "text-ink-muted"}`}>
-              Risk {fmtUsd(riskUsd)} · {riskPct.toFixed(1)}% of account
-            </div>
-          )}
-          {slWrongSide && <div className="mt-1 text-xs text-bad">Stop is on the wrong side of entry for a {v.direction}.</div>}
+          <div>
+            <label className="label">Pip value per lot ($)</label>
+            <input name={v.pip_value ? "pip_value" : undefined} inputMode="decimal" className="input" placeholder={pipValueUsed != null ? String(pipValueUsed) : "e.g. 6.2"} value={v.pip_value} onChange={set("pip_value")} />
+            {!v.pip_value && pipValueUsed != null && <input type="hidden" name="pip_value" value={pipValueUsed} />}
+          </div>
+          <div className="col-span-2">
+            <label className="label">Loss at SL shown in MT5 ($) — overrides the maths</label>
+            <input name="risk_usd" inputMode="decimal" className="input" value={v.risk_usd} onChange={set("risk_usd")} />
+          </div>
         </div>
+      </Section>
 
-        {zone === "early" && (
-          <div className="card border-bad/40 bg-bad/10 text-sm">
-            <div className="font-semibold text-bad">⚠ FOMO check</div>
-            Your entry is {v.direction === "buy" ? "above" : "below"} your zone. Price hasn&apos;t pulled back yet. This is the
-            exact mistake that costs you most. Set a limit at the zone and walk away.
+      {locked && (
+        <label className="flex items-start gap-2 rounded-md bg-bad/10 p-3 text-sm">
+          <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="mt-0.5" />
+          You hit today&apos;s limit. Tick to break your own rule.
+        </label>
+      )}
+
+      {/* Sticky summary + save */}
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-10 -mx-2 flex items-center gap-3 rounded-lg border border-line bg-card/95 p-2.5 pl-4 shadow-lg backdrop-blur md:bottom-4">
+        <div className="min-w-0 flex-1 text-sm leading-tight">
+          <div>
+            <span className="text-ink-muted">R:R </span>
+            <b className={rr == null ? "" : rr >= 2 ? "text-good" : "text-warn"}>{rr == null ? "–" : `${rr.toFixed(1)}`}</b>
+            {slPips != null && <span className="text-ink-muted"> · {slPips.toFixed(0)} pips</span>}
           </div>
-        )}
-
-        <div className="card">
-          <div className="label">Setup checklist</div>
-          <ul className="space-y-1 text-sm">
-            {items.map((i) => (
-              <li key={i.key} className={i.ok ? "text-good" : "text-ink-muted"}>
-                {i.ok ? "✓" : "○"} {i.label}
-              </li>
-            ))}
-          </ul>
+          <div className={`truncate text-xs ${overRisk ? "text-bad" : "text-ink-muted"}`}>
+            {riskUsd != null && riskPct != null ? `Risk ${fmtUsd(riskUsd)} · ${riskPct.toFixed(1)}%` : "Add entry, stop, lots"}
+          </div>
         </div>
-
-        {failed.length > 0 && (
-          <div className="card border-warn/40">
-            <label className="label text-warn">Off-plan: why take it anyway?</label>
-            <textarea name="rule_break_reason" required rows={3} className="input" placeholder="Be honest. This gets tagged and compared to your A-setups." />
-          </div>
-        )}
-
-        {locked && (
-          <label className="card flex gap-2 border-bad/40 text-sm">
-            <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
-            <span>I&apos;m past my daily limit and I&apos;m breaking my own rule.</span>
-          </label>
-        )}
-
-        <SubmitButton className="btn-primary w-full" disabled={!ready || slWrongSide || (locked && !override)}>
-          {failed.length ? "Log off-plan trade" : "Log A-setup"}
+        <SubmitButton className="btn-primary px-4 py-2" disabled={!ready || slWrongSide || (locked && !override)}>
+          {failed.length ? "Save" : "Save A-setup"}
         </SubmitButton>
-      </aside>
+      </div>
     </form>
   );
 }
 
-function Check({
-  name,
-  checked,
-  onChange,
-  children,
-}: {
-  name: string;
-  checked: boolean;
-  onChange: React.ChangeEventHandler<HTMLInputElement>;
-  children: React.ReactNode;
-}) {
+function Section({ title, hint, children, collapsible }: { title: string; hint?: string; children: React.ReactNode; collapsible?: boolean }) {
+  if (collapsible)
+    return (
+      <details>
+        <summary className="-mx-1 flex items-center gap-1.5 rounded px-1 py-1 text-sm font-semibold text-ink-soft hover:bg-paper-2">
+          <span className="caret text-xs text-ink-muted">▶</span> {title}
+        </summary>
+        <div className="mt-3">{children}</div>
+      </details>
+    );
   return (
-    <label className="flex cursor-pointer items-start gap-2 text-sm">
-      <input type="checkbox" name={name} checked={checked} onChange={onChange} className="mt-0.5 accent-good" />
-      <span>{children}</span>
-    </label>
+    <section>
+      <div className="mb-3 flex items-baseline justify-between border-b border-line pb-1.5">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {hint && <span className="text-xs text-ink-muted">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Todo({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: React.ChangeEventHandler<HTMLInputElement>; children: React.ReactNode }) {
+  return (
+    <li>
+      <label className="flex cursor-pointer flex-wrap items-center gap-2 text-[15px]">
+        <input type="checkbox" name={name} checked={checked} onChange={onChange} className="h-[18px] w-[18px] accent-accent" />
+        <span className={`flex flex-wrap items-center gap-1.5 ${checked ? "text-ink-muted line-through decoration-ink-muted/40" : ""}`}>{children}</span>
+      </label>
+    </li>
+  );
+}
+
+/** Small inline dropdown that sits inside a sentence. */
+function Inline({ name, value, onChange, options }: { name: string; value: string; onChange: React.ChangeEventHandler<HTMLSelectElement>; options: (string | [string, string])[] }) {
+  return (
+    <select
+      name={name}
+      value={value}
+      onChange={onChange}
+      onClick={(e) => e.stopPropagation()}
+      className="rounded bg-paper-2 px-1.5 py-0.5 text-sm font-medium text-ink no-underline outline-none"
+    >
+      {options.map((o) => {
+        const [val, label] = typeof o === "string" ? [o, o] : o;
+        return <option key={val} value={val}>{label}</option>;
+      })}
+    </select>
+  );
+}
+
+function Segmented({ name, value, onChange, options, tone, small }: { name: string; value: string; onChange: (v: string) => void; options: [string, string][]; tone?: boolean; small?: boolean }) {
+  return (
+    <div role="radiogroup" className="inline-flex rounded-md bg-paper-2 p-0.5">
+      {options.map(([val, label]) => {
+        const on = value === val;
+        const color = tone && on ? (val === "buy" ? "bg-good text-white" : "bg-bad text-white") : on ? "bg-card text-ink shadow-sm" : "text-ink-muted";
+        return (
+          <label key={val} className={`cursor-pointer rounded ${small ? "px-2 py-0.5 text-xs" : "px-3 py-1.5 text-sm"} font-medium ${color}`}>
+            <input type="radio" name={name} value={val} checked={on} onChange={() => onChange(val)} className="sr-only" />
+            {label}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+function Num({ name, label, value, onChange, required, placeholder }: { name: string; label: string; value: string; onChange: React.ChangeEventHandler<HTMLInputElement>; required?: boolean; placeholder?: string }) {
+  return (
+    <div>
+      <label className="label" htmlFor={name}>{label}</label>
+      <input id={name} name={name} required={required} inputMode="decimal" className="input tabular-nums" placeholder={placeholder} value={value} onChange={onChange} />
+    </div>
   );
 }

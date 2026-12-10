@@ -1,26 +1,74 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { fmtPct, fmtR } from "@/lib/calc";
 import type { Bucket } from "@/lib/queries";
 
-export function Stat({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: ReactNode;
-  tone?: "good" | "bad" | "warn";
-}) {
-  const color =
-    tone === "good" ? "text-good" : tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : "";
+/** Notion-style page header: big emoji, bold title, optional one-line subtitle. */
+export function PageHeader({ icon, title, sub, right }: { icon: string; title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="card">
-      <div className="label">{label}</div>
-      <div className={`font-serif text-2xl font-semibold tabular-nums ${color}`}>{value}</div>
-      {hint && <div className="mt-1 text-xs text-ink-muted">{hint}</div>}
+    <header className="mb-6 flex items-end gap-4">
+      <div className="min-w-0 flex-1">
+        <div className="mb-2 text-4xl leading-none" aria-hidden>
+          {icon}
+        </div>
+        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        {sub && <div className="mt-1 text-sm text-ink-muted">{sub}</div>}
+      </div>
+      {right}
+    </header>
+  );
+}
+
+/** A property row: muted label on the left, value on the right. */
+export function Prop({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[120px_1fr] items-baseline gap-3 py-1.5 text-sm md:grid-cols-[150px_1fr]">
+      <span className="text-ink-muted">{label}</span>
+      <span className="min-w-0">{children}</span>
+    </div>
+  );
+}
+
+const TONE: Record<string, string> = {
+  neutral: "bg-paper-2",
+  good: "bg-good/10",
+  bad: "bg-bad/10",
+  warn: "bg-warn/10",
+  info: "bg-info/10",
+};
+
+export function Callout({ icon, tone = "neutral", children }: { icon: string; tone?: keyof typeof TONE; children: ReactNode }) {
+  return (
+    <div className={`flex gap-3 rounded-md p-3 text-sm ${TONE[tone]}`}>
+      <span aria-hidden>{icon}</span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+/** Collapsible section (Notion toggle). */
+export function Toggle({ title, children, open }: { title: ReactNode; children: ReactNode; open?: boolean }) {
+  return (
+    <details open={open} className="group">
+      <summary className="-mx-1 flex items-center gap-1.5 rounded px-1 py-1 text-sm font-medium text-ink-soft hover:bg-paper-2">
+        <span className="caret text-xs text-ink-muted">▶</span>
+        {title}
+      </summary>
+      <div className="mt-2 pl-5">{children}</div>
+    </details>
+  );
+}
+
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="mb-2 mt-8 text-lg font-semibold first:mt-0">{children}</h2>;
+}
+
+export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | "warn" }) {
+  const color = tone === "good" ? "text-good" : tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : "";
+  return (
+    <div className="rounded-lg border border-line p-3">
+      <div className="text-xs text-ink-muted">{label}</div>
+      <div className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{value}</div>
+      {sub && <div className="mt-0.5 truncate text-xs text-ink-muted">{sub}</div>}
     </div>
   );
 }
@@ -31,103 +79,87 @@ export function RText({ r }: { r: number | null }) {
   return <span className={`tabular-nums ${c}`}>{fmtR(r)}</span>;
 }
 
+const STATUS: Record<string, [string, string]> = {
+  planned: ["Waiting", "bg-info/15 text-info"],
+  open: ["Live", "bg-warn/15 text-warn"],
+  closed: ["Closed", "bg-paper-2 text-ink-soft"],
+  missed: ["Missed", "bg-plum/15 text-plum"],
+  cancelled: ["Cancelled", "bg-paper-2 text-ink-muted"],
+};
+
 export function StatusChip({ status }: { status: string }) {
-  const map: Record<string, string> = {
-    planned: "bg-info/10 text-info",
-    open: "bg-warn/10 text-warn",
-    closed: "bg-paper-2 text-ink-soft",
-    missed: "bg-plum/10 text-plum",
-    cancelled: "bg-paper-2 text-ink-muted",
-  };
-  return <span className={`chip ${map[status] ?? ""}`}>{status}</span>;
+  const [label, cls] = STATUS[status] ?? [status, "bg-paper-2"];
+  return <span className={`chip ${cls}`}>{label}</span>;
 }
 
 export function PlanChip({ onPlan, zone }: { onPlan: boolean; zone: string }) {
   return (
-    <span className="flex gap-1">
-      <span className={`chip ${onPlan ? "bg-good/10 text-good" : "bg-bad/10 text-bad"}`}>
-        {onPlan ? "A-setup" : "off-plan"}
-      </span>
-      {zone === "early" && <span className="chip bg-bad/10 text-bad">FOMO early</span>}
-    </span>
+    <>
+      <span className={`chip ${onPlan ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>{onPlan ? "A-setup" : "Off-plan"}</span>
+      {zone === "early" && <span className="chip bg-bad/15 text-bad">FOMO</span>}
+    </>
   );
 }
 
-/** Compare two groups of trades side by side. */
-export function Compare({
-  title,
-  a,
-  b,
-  aLabel,
-  bLabel,
-  note,
-}: {
-  title: string;
-  a: Bucket;
-  b: Bucket;
-  aLabel: string;
-  bLabel: string;
-  note?: string;
-}) {
-  const row = (label: string, x: Bucket, good: boolean) => (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">
-      <span className={`text-sm ${good ? "text-good" : "text-bad"}`}>{label}</span>
-      <span className="flex gap-3 text-sm tabular-nums text-ink-soft">
-        <span>{x.n} trades</span>
-        <span>{x.n ? fmtPct(x.wins / x.n) : "–"} win</span>
-        <span className="w-20 text-right">
-          <RText r={x.n ? x.totalR / x.n : null} /> <span className="text-ink-muted">avg</span>
-        </span>
-      </span>
+/** Two groups side by side: the habit you want vs the one you don't. */
+export function Versus({ title, a, b, aLabel, bLabel, footer }: { title: string; a: Bucket; b: Bucket; aLabel: string; bLabel: string; footer?: ReactNode }) {
+  const side = (label: string, x: Bucket, good: boolean) => (
+    <div className="flex-1">
+      <div className={`text-xs ${good ? "text-good" : "text-bad"}`}>{label}</div>
+      <div className="mt-1 text-xl font-semibold">
+        <RText r={x.n ? x.totalR / x.n : null} />
+      </div>
+      <div className="text-xs text-ink-muted">
+        {x.n} {x.n === 1 ? "trade" : "trades"}
+        {x.n ? ` · ${fmtPct(x.wins / x.n)} win` : ""}
+      </div>
     </div>
   );
   return (
-    <div className="card">
-      <div className="label">{title}</div>
-      {row(aLabel, a, true)}
-      <div className="border-t border-line/70" />
-      {row(bLabel, b, false)}
-      {note && <p className="mt-2 text-xs text-ink-muted">{note}</p>}
+    <div className="rounded-lg border border-line p-3">
+      <div className="mb-2 text-sm font-medium">{title}</div>
+      <div className="flex gap-4">
+        {side(aLabel, a, true)}
+        <div className="w-px bg-line" />
+        {side(bLabel, b, false)}
+      </div>
+      {footer && <div className="mt-2 text-xs text-ink-muted">{footer}</div>}
     </div>
   );
 }
 
-export function GuardBanner({
-  guard,
-}: {
-  guard: { locked: boolean; lossHit: boolean; countHit: boolean; takenCount: number; pnlPct: number; settings: { max_trades_per_day: number; daily_max_loss_pct: number } };
-}) {
-  const { settings: s } = guard;
-  if (!guard.locked)
+type Guard = {
+  locked: boolean;
+  lossHit: boolean;
+  takenCount: number;
+  pnlPct: number;
+  settings: { max_trades_per_day: number; daily_max_loss_pct: number };
+};
+
+export function GuardBanner({ guard }: { guard: Guard }) {
+  const s = guard.settings;
+  if (guard.locked)
     return (
-      <div className="card flex flex-wrap items-center gap-x-6 gap-y-1 border-good/40 text-sm">
-        <span className="text-good">✓ Cleared to trade</span>
-        <span className="text-ink-soft">
-          Trades today: {guard.takenCount}/{s.max_trades_per_day}
-        </span>
-        <span className="text-ink-soft">
-          Today: <span className={guard.pnlPct >= 0 ? "text-good" : "text-bad"}>{guard.pnlPct.toFixed(2)}%</span> (max loss −{s.daily_max_loss_pct}%)
-        </span>
-      </div>
+      <Callout icon="⛔" tone="bad">
+        <span className="font-medium">Done for today.</span>{" "}
+        {guard.lossHit ? `Daily loss limit hit (${guard.pnlPct.toFixed(1)}%).` : `${guard.takenCount}/${s.max_trades_per_day} trades taken.`}
+      </Callout>
     );
   return (
-    <div className="card border-bad/40 bg-bad/10">
-      <div className="font-semibold text-bad">⛔ Done for today</div>
-      <p className="mt-1 text-sm text-ink-soft">
-        {guard.lossHit
-          ? `Daily loss limit hit (${guard.pnlPct.toFixed(2)}% / −${s.daily_max_loss_pct}%).`
-          : `Max trades reached (${guard.takenCount}/${s.max_trades_per_day}).`}{" "}
-        Close the charts. Review today&apos;s trades instead. <Link className="underline" href="/trades">Open journal →</Link>
-      </p>
-    </div>
+    <Callout icon="✅" tone="good">
+      Cleared to trade · {guard.takenCount}/{s.max_trades_per_day} trades ·{" "}
+      <span className={guard.pnlPct >= 0 ? "text-good" : "text-bad"}>
+        {guard.pnlPct >= 0 ? "+" : ""}
+        {guard.pnlPct.toFixed(1)}%
+      </span>{" "}
+      today
+    </Callout>
   );
 }
 
 export function EquityCurve({ points }: { points: { label: string; r: number }[] }) {
-  if (points.length < 2)
-    return <p className="text-sm text-ink-muted">Close at least two trades to see your equity curve (in R).</p>;
   const W = 600;
-  const H = 160;
+  const H = 140;
   const vals = [0, ...points.map((p) => p.r)];
   const min = Math.min(...vals);
   const max = Math.max(...vals);
@@ -137,9 +169,9 @@ export function EquityCurve({ points }: { points: { label: string; r: number }[]
   const d = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const last = vals.at(-1)!;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-40 w-full" preserveAspectRatio="none" role="img" aria-label={`Equity curve, ending at ${fmtR(last)}`}>
-      <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-ink-muted/40" strokeDasharray="4 4" />
-      <path d={d} fill="none" stroke={last >= 0 ? "#2f6f4e" : "#b2452f"} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label={`Equity curve, ending at ${fmtR(last)}`}>
+      <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="currentColor" className="text-line" strokeDasharray="4 4" />
+      <path d={d} fill="none" stroke="currentColor" className={last >= 0 ? "text-good" : "text-bad"} strokeWidth={2} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

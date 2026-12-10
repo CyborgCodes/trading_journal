@@ -6,7 +6,7 @@ import { login } from "./actions";
 export function LoginForm() {
   const [error, action, pending] = useActionState(login, null);
   return (
-    <form action={action} className="card space-y-3">
+    <form action={action} className="space-y-3">
       {/* Your timezone, so "today" and times match your phone (the server runs in UTC). */}
       <input type="hidden" name="tz" ref={(el) => { if (el) el.value = Intl.DateTimeFormat().resolvedOptions().timeZone; }} />
       <div>

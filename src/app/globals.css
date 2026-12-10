@@ -1,53 +1,109 @@
 @import "tailwindcss";
 
-/* Paper-notebook theme: cream paper, ink text, muted pen colours. */
+/*
+ * Notion-like theme. Every colour is a CSS variable, so light and dark mode
+ * only swap the variables. Dark mode follows the system unless the user picks
+ * one (data-theme on <html>, set by the theme toggle).
+ */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-fraunces);
-  --font-hand: var(--font-caveat);
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
-  --color-paper: #f6f1e7;
-  --color-paper-2: #ede5d6;
-  --color-card: #fffdf8;
-  --color-ink: #2d2a24;
-  --color-ink-soft: #57514a;
-  --color-ink-muted: #8a8276;
-  --color-line: #e2d8c7;
+  --color-paper: var(--c-bg);
+  --color-side: var(--c-side);
+  --color-paper-2: var(--c-hover);
+  --color-card: var(--c-card);
+  --color-ink: var(--c-text);
+  --color-ink-soft: var(--c-soft);
+  --color-ink-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-accent: var(--c-accent);
 
-  --color-good: #2f6f4e;
-  --color-bad: #b2452f;
-  --color-warn: #a86a12;
-  --color-info: #3b6a8f;
-  --color-plum: #6d4c7d;
+  --color-good: var(--c-good);
+  --color-bad: var(--c-bad);
+  --color-warn: var(--c-warn);
+  --color-info: var(--c-info);
+  --color-plum: var(--c-plum);
 }
 
-:root { color-scheme: light; }
-body { background: var(--color-paper); color: var(--color-ink); }
-h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
-
-@utility card {
-  @apply rounded-xl border border-line bg-card p-4;
-  box-shadow: 0 1px 0 rgb(60 40 10 / 0.04), 0 6px 16px -12px rgb(60 40 10 / 0.25);
+:root {
+  color-scheme: light;
+  --c-bg: #ffffff;
+  --c-side: #f7f7f5;
+  --c-hover: #f1f1ef;
+  --c-card: #ffffff;
+  --c-text: #37352f;
+  --c-soft: #5f5e5b;
+  --c-muted: #9b9a97;
+  --c-line: #e9e9e7;
+  --c-accent: #2383e2;
+  --c-good: #448361;
+  --c-bad: #d44c47;
+  --c-warn: #cb912f;
+  --c-info: #337ea9;
+  --c-plum: #9065b0;
 }
-@utility label { @apply mb-1 block font-serif text-[13px] text-ink-muted italic; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #191919;
+  --c-side: #202020;
+  --c-hover: #2c2c2c;
+  --c-card: #202020;
+  --c-text: #e3e2e0;
+  --c-soft: #b9b8b5;
+  --c-muted: #7f7e7b;
+  --c-line: #2f2f2f;
+  --c-accent: #2f8eed;
+  --c-good: #5aa978;
+  --c-bad: #e5716b;
+  --c-warn: #d6a54e;
+  --c-info: #5aa2d8;
+  --c-plum: #ac86cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-bg: #191919;
+    --c-side: #202020;
+    --c-hover: #2c2c2c;
+    --c-card: #202020;
+    --c-text: #e3e2e0;
+    --c-soft: #b9b8b5;
+    --c-muted: #7f7e7b;
+    --c-line: #2f2f2f;
+    --c-accent: #2f8eed;
+    --c-good: #5aa978;
+    --c-bad: #e5716b;
+    --c-warn: #d6a54e;
+    --c-info: #5aa2d8;
+    --c-plum: #ac86cc;
+  }
+}
+
+body {
+  background: var(--c-bg);
+  color: var(--c-text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@utility card { @apply rounded-lg border border-line bg-card p-4; }
+@utility label { @apply mb-1 block text-xs text-ink-muted; }
 @utility input {
-  @apply w-full rounded-lg border border-line bg-card px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted/60 focus:border-ink-muted md:py-2 md:text-sm;
+  @apply w-full rounded-md border border-line bg-card px-2.5 py-2 text-base text-ink outline-none placeholder:text-ink-muted/70 focus:border-accent/60 focus:ring-2 focus:ring-accent/15 md:text-sm;
 }
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition; }
-@utility btn-primary { @apply btn bg-ink text-paper hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-40; }
-@utility btn-ghost { @apply btn border border-line bg-card text-ink hover:bg-paper-2; }
-@utility btn-danger { @apply btn border border-bad/30 text-bad hover:bg-bad/10; }
-@utility chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
+@utility btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition select-none; }
+@utility btn-primary { @apply btn bg-accent text-white hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-40; }
+@utility btn-ghost { @apply btn border border-line text-ink-soft hover:bg-paper-2; }
+@utility btn-danger { @apply btn text-bad hover:bg-bad/10; }
+@utility chip { @apply inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap; }
 
-/* Handwritten text: the things you write yourself (plans, notes, lessons). */
-@utility hand { @apply font-hand text-[1.3rem] leading-snug text-ink; }
+/* Kept for older markup: plain text now. */
+@utility hand { @apply text-[15px] leading-relaxed text-ink; }
+@utility ruled { line-height: 1.6; }
 
-/* Ruled notebook lines inside writing areas. */
-@utility ruled {
-  line-height: 28px;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--color-line) 27px, var(--color-line) 28px);
-  background-attachment: local;
-  padding-top: 0;
-  padding-bottom: 0;
-}
+/* Notion-style toggles built on <details>. */
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+.caret { display: inline-block; transition: transform 0.15s ease; }
+details[open] > summary .caret { transform: rotate(90deg); }

@@ -3,17 +3,25 @@ import { connection } from "next/server";
 import { getSettings } from "@/lib/db";
 import { updateSettings } from "@/lib/actions";
 import { logout } from "@/app/login/actions";
+import { PageHeader, Toggle } from "@/components/ui";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function Page(props: PageProps<"/settings">) {
   return (
-    <div className="max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold">Risk rules</h1>
+    <div className="max-w-xl">
+      <PageHeader icon="📏" title="Rules" sub="Set them once. The app holds you to them." />
       <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
         <Form searchParams={props.searchParams} />
       </Suspense>
-      <form action={logout}>
-        <button className="btn-ghost w-full">Log out of this device</button>
-      </form>
+      <div className="mt-10 space-y-4 border-t border-line pt-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm">Appearance</span>
+          <ThemeToggle />
+        </div>
+        <form action={logout}>
+          <button className="btn-danger -ml-3">Log out</button>
+        </form>
+      </div>
     </div>
   );
 }
@@ -23,27 +31,29 @@ async function Form({ searchParams }: { searchParams: Promise<Record<string, str
   const s = await getSettings();
   const saved = (await searchParams).saved;
   return (
-    <form action={updateSettings} className="card grid gap-4 sm:grid-cols-2">
-      {saved && <p className="text-sm text-good sm:col-span-2">✓ Saved</p>}
-      <Field name="balance" label="Starting balance ($)" value={s.balance} hint="What the account had when you started journaling. Results are added automatically." />
-      <Field name="risk_pct" label="Risk per trade (%)" value={s.risk_pct} hint="Fixed. 0.5–1% while you build discipline." />
-      <Field name="daily_max_loss_pct" label="Daily max loss (%)" value={s.daily_max_loss_pct} hint="Hit it, and the app tells you to stop." />
-      <Field name="max_trades_per_day" label="Max trades per day" value={s.max_trades_per_day} hint="Fewer trades = more waiting for the zone." />
-      <p className="text-xs text-ink-muted sm:col-span-2">
-        A daily <em>profit target</em> (like +2–3%/day) tends to create pressure to force trades, which feeds FOMO. Control
-        what you can: fixed risk per trade, a max daily loss, and a max number of trades. Let the setups decide the profit.
-      </p>
-      <button className="btn-primary sm:col-span-2">Save rules</button>
+    <form action={updateSettings} className="space-y-1">
+      {saved && <p className="mb-2 text-sm text-good">✓ Saved</p>}
+      <Field name="balance" label="Starting balance ($)" value={s.balance} />
+      <Field name="risk_pct" label="Risk per trade (%)" value={s.risk_pct} />
+      <Field name="daily_max_loss_pct" label="Daily max loss (%)" value={s.daily_max_loss_pct} />
+      <Field name="max_trades_per_day" label="Max trades per day" value={s.max_trades_per_day} />
+      <div className="pt-3">
+        <Toggle title="Why no daily profit target?">
+          <p className="text-sm text-ink-soft">
+            A daily target pushes you to force trades, which feeds FOMO. Control the risk; let the setups bring the profit.
+          </p>
+        </Toggle>
+      </div>
+      <div className="pt-3"><button className="btn-primary">Save rules</button></div>
     </form>
   );
 }
 
-function Field({ name, label, value, hint }: { name: string; label: string; value: number; hint?: string }) {
+function Field({ name, label, value }: { name: string; label: string; value: number }) {
   return (
-    <div>
-      <label className="label" htmlFor={name}>{label}</label>
-      <input id={name} name={name} inputMode="decimal" className="input" defaultValue={value} />
-      {hint && <p className="mt-1 text-xs text-ink-muted">{hint}</p>}
+    <div className="flex items-center justify-between gap-4 border-b border-line py-2">
+      <label className="text-sm text-ink-soft" htmlFor={name}>{label}</label>
+      <input id={name} name={name} inputMode="decimal" className="input w-28 text-right tabular-nums" defaultValue={value} />
     </div>
   );
 }

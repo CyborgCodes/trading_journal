@@ -3,14 +3,15 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { q } from "@/lib/db";
 import { getAccount, getTz, weekStart } from "@/lib/queries";
-import { fmtPct, fmtR, fmtUsd, exitType, hasEmotionalExit } from "@/lib/calc";
+import { fmtPct, fmtR, fmtUsd, hasEmotionalExit } from "@/lib/calc";
 import { saveWeeklyReview } from "@/lib/actions";
-import { PlanChip, RText, Stat } from "@/components/ui";
+import { Callout, PageHeader, RText, SectionTitle, Stat, Toggle } from "@/components/ui";
+import { TradeRows } from "@/components/TradeRows";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export default function Page(props: PageProps<"/review">) {
   return (
-    <div className="space-y-4">
+    <div>
       <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
         <Review searchParams={props.searchParams} />
       </Suspense>
@@ -25,15 +26,15 @@ const shift = (week: string, days: number) => {
 };
 
 const PROMPTS = [
-  "Did I wait for my zone every time? Which entry was the hardest to wait for, and why?",
-  "Did I exit any trade out of fear? What did price do afterwards?",
-  "Which trade am I most proud of, win or lose, because I followed my plan?",
-  "One rule I'll focus on next week:",
+  "Did I wait for my zone every time?",
+  "Did I exit any trade out of fear? What happened next?",
+  "Which trade am I proudest of, win or lose?",
+  "One rule to focus on next week:",
 ];
 
 async function Review({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
-  const [{ trades, settings }, tz, sp] = await Promise.all([getAccount(), getTz(), searchParams]);
+  const [{ trades }, tz, sp] = await Promise.all([getAccount(), getTz(), searchParams]);
   const thisWeek = weekStart(new Date().toISOString(), tz);
   const wParam = typeof sp.w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.w) ? sp.w : thisWeek;
   const week = weekStart(wParam + "T12:00:00Z", "UTC");
@@ -57,84 +58,71 @@ async function Review({ searchParams }: { searchParams: Promise<Record<string, s
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
-        <Link href={`/review?w=${shift(week, -7)}`} className="btn-ghost" aria-label="Previous week">←</Link>
-        <h1 className="text-center text-lg font-semibold">
-          Week of {fmtDay(week)} – {fmtDay(shift(week, 6))}
-          {week === thisWeek && <span className="block text-xs font-normal text-ink-muted">this week</span>}
-        </h1>
-        <Link href={`/review?w=${shift(week, 7)}`} className={`btn-ghost ${week >= thisWeek ? "pointer-events-none opacity-30" : ""}`} aria-label="Next week">→</Link>
-      </div>
+      <PageHeader
+        icon="🗓️"
+        title="Weekly review"
+        sub={`${fmtDay(week)} – ${fmtDay(shift(week, 6))}${week === thisWeek ? " · this week" : ""}`}
+        right={
+          <div className="flex gap-1">
+            <Link href={`/review?w=${shift(week, -7)}`} className="btn-ghost" aria-label="Previous week">←</Link>
+            <Link href={`/review?w=${shift(week, 7)}`} className={`btn-ghost ${week >= thisWeek ? "pointer-events-none opacity-30" : ""}`} aria-label="Next week">→</Link>
+          </div>
+        }
+      />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Result" value={<RText r={closed.length ? totalR : null} />} hint={`${fmtUsd(totalUsd)} · ${closed.length} closed / ${inWeek.length} taken`} />
+        <Stat label="Result" value={<RText r={closed.length ? totalR : null} />} sub={`${fmtUsd(totalUsd)} · ${inWeek.length} ${inWeek.length === 1 ? "trade" : "trades"}`} />
         <Stat
           label="On-plan"
           value={inWeek.length ? fmtPct(onPlan / inWeek.length) : "–"}
-          hint={`${onPlan} of ${inWeek.length} A-setups`}
+          sub={`${onPlan} of ${inWeek.length}`}
           tone={inWeek.length ? (onPlan / inWeek.length >= 0.8 ? "good" : "bad") : undefined}
         />
-        <Stat label="FOMO entries" value={early} hint={`${missed} setups you didn't chase`} tone={early ? "bad" : "good"} />
-        <Stat label="Fear exits" value={emotional} hint="exits tagged emotional" tone={emotional ? "warn" : "good"} />
-        <Stat
-          label="Biggest risk"
-          value={maxRisk != null ? `${maxRisk.toFixed(1)}%` : "–"}
-          hint={`your rule: ${settings.risk_pct}% per trade`}
-          tone={maxRisk != null ? (maxRisk > settings.risk_pct + 0.05 ? "bad" : "good") : undefined}
-        />
-        <div className="card col-span-1 md:col-span-3">
-          <div className="label">Feelings logged</div>
-          <div className="flex flex-wrap gap-2">
-            {[...tags.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => (
-              <span key={k} className="chip bg-paper-2">{k} × {n}</span>
-            ))}
-            {!tags.size && <span className="text-sm text-ink-muted">None tagged this week.</span>}
-          </div>
-        </div>
+        <Stat label="Early entries" value={early} sub={`${missed} not chased`} tone={early ? "bad" : "good"} />
+        <Stat label="Fear exits" value={emotional} tone={emotional ? "warn" : "good"} sub={maxRisk != null ? `max risk ${maxRisk.toFixed(1)}%` : undefined} />
       </section>
 
-      {needsReview.length > 0 && (
-        <section className="card border-warn/40">
-          <div className="label text-warn">Finish these reviews (best price + lesson)</div>
-          <ul className="space-y-1 text-sm">
-            {needsReview.map((t) => (
-              <li key={t.id}><Link className="underline" href={`/trades/${t.id}`}>{t.pair} {t.direction} · {fmtR(t.r)}</Link></li>
-            ))}
-          </ul>
-        </section>
+      {tags.size > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="text-ink-muted">Felt:</span>
+          {[...tags.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => (
+            <span key={k} className="chip bg-paper-2 text-ink-soft">{k} {n > 1 && `×${n}`}</span>
+          ))}
+        </div>
       )}
 
-      <section className="card">
-        <div className="label">Trades & lessons</div>
-        {!inWeek.length && <p className="text-sm text-ink-muted">No trades this week.</p>}
-        <ul className="divide-y divide-line">
-          {inWeek.map((t) => (
-            <li key={t.id} className="py-2">
-              <Link href={`/trades/${t.id}`} className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{t.pair}</span>
-                <span className={`text-xs ${t.direction === "buy" ? "text-good" : "text-bad"}`}>{t.direction}</span>
-                <PlanChip onPlan={t.onPlan} zone={t.zone} />
-                {hasEmotionalExit(t.exits) && <span className="chip bg-warn/10 text-warn">fear exit</span>}
-                <span className="ml-auto text-sm">
-                  {t.status === "closed" ? <><RText r={t.r} /> <span className="text-ink-muted">{fmtUsd(t.usd)}</span></> : <span className="text-ink-muted">{t.status}</span>}
-                </span>
-              </Link>
-              {t.lesson && <p className="hand mt-1">💡 {t.lesson}</p>}
-              {t.status === "closed" && !t.lesson && exitType(t.exits) && <p className="mt-1 text-xs text-ink-muted/70">No lesson written yet.</p>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {needsReview.length > 0 && (
+        <div className="mt-6">
+          <Callout icon="📝" tone="warn">
+            Finish {needsReview.length === 1 ? "this review" : `these ${needsReview.length} reviews`}:{" "}
+            {needsReview.map((t, i) => (
+              <span key={t.id}>{i > 0 && ", "}<Link className="underline" href={`/trades/${t.id}`}>{t.pair} {fmtR(t.r)}</Link></span>
+            ))}
+          </Callout>
+        </div>
+      )}
 
-      <form action={saveWeeklyReview} className="card space-y-3">
+      <SectionTitle>Trades</SectionTitle>
+      {inWeek.length ? <TradeRows trades={inWeek} tz={tz} /> : <p className="text-sm text-ink-muted">No trades this week.</p>}
+      {inWeek.some((t) => t.lesson) && (
+        <div className="mt-4 space-y-2">
+          {inWeek.filter((t) => t.lesson).map((t) => (
+            <Callout key={t.id} icon="💡"><span className="text-ink-muted">{t.pair}:</span> {t.lesson}</Callout>
+          ))}
+        </div>
+      )}
+
+      <SectionTitle>Reflection</SectionTitle>
+      <form action={saveWeeklyReview} className="space-y-3">
         <input type="hidden" name="week" value={week} />
-        <h2 className="text-lg">Weekly reflection</h2>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
-          {PROMPTS.map((p) => <li key={p}>{p}</li>)}
-        </ul>
-        <textarea name="text" rows={8} className="input ruled" defaultValue={saved?.text ?? ""} placeholder="Write freely. Only you read this." />
+        <Toggle title="Questions to think about">
+          <ul className="list-disc space-y-1 pl-4 text-sm text-ink-soft">
+            {PROMPTS.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        </Toggle>
+        <textarea name="text" rows={8} className="input text-[15px] leading-relaxed" defaultValue={saved?.text ?? ""} placeholder="Write freely. Only you read this." />
         {sp.saved && <p className="text-sm text-good">✓ Saved</p>}
-        <SubmitButton className="btn-primary w-full">Save reflection</SubmitButton>
+        <SubmitButton className="btn-primary">Save reflection</SubmitButton>
       </form>
     </>
   );
